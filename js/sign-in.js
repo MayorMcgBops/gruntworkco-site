@@ -30,7 +30,7 @@ function emailLogin() {
     .then(() => {
 
         window.location.href =
-            "dashboard.html";
+            "gruntworkco.site/sign-in.html";
 
     })
     .catch(error => {
@@ -63,7 +63,7 @@ async function googleLogin() {
         );
 
         window.location.href =
-            "dashboard.html";
+            "gruntworkco.site/sign-in.html";
 
     } catch(error) {
 
