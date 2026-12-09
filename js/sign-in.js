@@ -41,20 +41,37 @@ function emailLogin() {
 
 }
 
-function googleLogin() {
+async function googleLogin() {
 
-    const provider =
-        new firebase.auth.GoogleAuthProvider();
+    try {
 
-    auth
-    .signInWithPopup(provider)
-    .then(() => {
+        const provider =
+            new firebase.auth.GoogleAuthProvider();
+
+        const result =
+            await firebase.auth()
+                .signInWithPopup(provider);
+
+        console.log(
+            "SUCCESS:",
+            result.user
+        );
+
+        alert(
+            "Logged in as " +
+            result.user.email
+        );
 
         window.location.href =
-            "file:///C:/Users/vonle/OneDrive/Desktop/GruntWorkCo-Site/sign-in/index.html";
+            "dashboard.html";
 
-    })
-    .catch(console.error);
+    } catch(error) {
+
+        console.error(error);
+
+        alert(error.message);
+
+    }
 
 }
 /*const database = firebase.database();
