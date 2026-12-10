@@ -24,13 +24,12 @@ function emailLogin() {
 
     auth
     .signInWithEmailAndPassword(
-        email,
-        password
+        email, password
     )
     .then(() => {
 
         window.location.href =
-            "gruntworkco.site/sign-in.html";
+            "gruntworkco.site/admin/dashboard.html";
 
     })
     .catch(error => {
@@ -63,7 +62,7 @@ async function googleLogin() {
         );
 
         window.location.href =
-            "gruntworkco.site/sign-in.html";
+            "gruntworkco.site/admin/dashboard.html";
 
     } catch(error) {
 
