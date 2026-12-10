@@ -29,7 +29,7 @@ function emailLogin() {
     .then(() => {
 
         window.location.href =
-            "gruntworkco.site/admin/dashboard.html";
+            "./dashboard.html";
 
     })
     .catch(error => {
