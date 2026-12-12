@@ -56,10 +56,6 @@ function onStart() {
 
                 }
             );
-            console.log("Role:", role);
-            console.log("Name:", realName);
-            console.log("Email:", email);
-            console.log("Phone:", phone);
 
         }
     );
@@ -67,7 +63,10 @@ function onStart() {
 }
 
 function logout() {
-
+    console.log("Role:", role);
+    console.log("Name:", realName);
+    console.log("Email:", email);
+    console.log("Phone:", phone);
     firebase.auth()
         .signOut()
         .then(() => {
