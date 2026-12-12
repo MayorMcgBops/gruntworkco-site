@@ -30,7 +30,6 @@ function onStart() {
 
             const snapshot =
                 rtdb.ref(
-                    "employees/" +
                     user.uid
                 );
 
