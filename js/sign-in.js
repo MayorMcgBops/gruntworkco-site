@@ -14,6 +14,18 @@ const firebaseConfig = {
 
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
+firebase.auth().onAuthStateChanged(
+    (user) => {
+
+        if (user) {
+
+            window.location.href =
+                "./dashboard.html";
+
+        }
+
+    }
+);
 function emailLogin() {
 
     const email =
@@ -22,8 +34,7 @@ function emailLogin() {
     const password =
         document.getElementById("password").value;
 
-    auth
-    .signInWithEmailAndPassword(
+    auth.signInWithEmailAndPassword(
         email, password
     )
     .then(() => {
@@ -62,7 +73,7 @@ async function googleLogin() {
         );
 
         window.location.href =
-            "gruntworkco.site/admin/dashboard.html";
+            "./dashboard.html";
 
     } catch(error) {
 
