@@ -13,16 +13,59 @@ firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const fs = firebase.firestore();
 const rtdb = firebase.database();
-function checkAuth() {
+var role, realName, email, phone;
+function onStart() {
 
-    firebase.auth().onAuthStateChanged(
+    auth.onAuthStateChanged(
         (user) => {
+
             if (!user) {
-                window.location.href = "./sign-in.html";
+
+                window.location.href =
+                    "./sign-in.html";
+
+                return;
+
             }
+
+            const snapshot =
+                rtdb.ref(
+                    "employees/" +
+                    user.uid
+                );
+
+            snapshot.on(
+                "value",
+                (data) => {
+
+                    const userData =
+                        data.val();
+
+                    console.log(userData);
+
+                    role =
+                        userData.role;
+
+                    realName =
+                        userData.name;
+
+                    email =
+                        userData.email;
+
+                    phone =
+                        userData.phone;
+
+                }
+            );
+
         }
     );
+    console.log("Role:", role);
+    console.log("Name:", realName);
+    console.log("Email:", email);
+    console.log("Phone:", phone);
 }
+
 function logout() {
 
     firebase.auth()
