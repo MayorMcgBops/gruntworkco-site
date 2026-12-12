@@ -56,13 +56,14 @@ function onStart() {
 
                 }
             );
+            console.log("Role:", role);
+            console.log("Name:", realName);
+            console.log("Email:", email);
+            console.log("Phone:", phone);
 
         }
     );
-    console.log("Role:", role);
-    console.log("Name:", realName);
-    console.log("Email:", email);
-    console.log("Phone:", phone);
+    
 }
 
 function logout() {
