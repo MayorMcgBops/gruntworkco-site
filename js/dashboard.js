@@ -18,7 +18,7 @@ function logout() {
         .then(() => {
 
             window.location.href =
-                "/admin/login.html";
+                "/admin/sign-in.html";
 
         });
 
