@@ -11,6 +11,18 @@ const firebaseConfig = {
 
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
+const fs = firebase.firestore();
+const rtdb = firebase.database();
+function checkAuth() {
+
+    firebase.auth().onAuthStateChanged(
+        (user) => {
+            if (!user) {
+                window.location.href = "./admin/sign-in.html";
+            }
+        }
+    );
+}
 function logout() {
 
     firebase.auth()
