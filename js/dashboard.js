@@ -18,7 +18,7 @@ function checkAuth() {
     firebase.auth().onAuthStateChanged(
         (user) => {
             if (!user) {
-                window.location.href = "./admin/sign-in.html";
+                window.location.href = "./sign-in.html";
             }
         }
     );
@@ -30,7 +30,7 @@ function logout() {
         .then(() => {
 
             window.location.href =
-                "/admin/sign-in.html";
+                "./sign-in.html";
 
         });
 
