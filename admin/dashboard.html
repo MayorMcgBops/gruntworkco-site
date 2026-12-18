@@ -1,45 +1,168 @@
 <!DOCTYPE html>
-<html>
-    <head>
-        <link rel="icon" href="../images/Logo.png" type="favicon">
-    </head>
-    <body onload="onStart()">
-        <div class="stats-grid">
-            <div class="stat-card">
-                <h3>Leads</h3>
-                <strong id="leadCount">--</strong>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>GruntWorkCo | Management Dashboard</title>
+
+    <link rel="icon" type="image/x-icon" href="../images/Logo.png">
+    <link rel="stylesheet" href="../css/dashboard.css">
+</head>
+
+<body onload="onStart()">
+
+    <!-- Everything stays hidden until authorization succeeds -->
+    <div id="loadingScreen" class="loading-screen">
+        <h2>GruntWorkCo</h2>
+        <p id="loadingMessage">Checking your account...</p>
+    </div>
+
+    <div id="dashboardApp" class="app" hidden>
+
+        <aside class="sidebar">
+            <div class="brand">
+                ../images/Logo.png
+                <div>
+                    <strong>GruntWorkCo</strong>
+                    <span>Management</span>
+                </div>
             </div>
 
-            <div class="stat-card">
-                <h3>Customers</h3>
-                <strong id="customerCount">--</strong>
-            </div>
+            <nav class="side-nav" aria-label="Dashboard navigation">
+                #overviewOverview</a>
+                #leadsLeads</a>
+                #overviewBusiness Stats</a>
+            </nav>
 
-            <div class="stat-card">
-                <h3>Quotes</h3>
-                <strong id="quoteCount">--</strong>
-            </div>
+            <div class="sidebar-bottom">
+                <p id="employeeSidebarName">Loading...</p>
+                <small id="employeeRole">Employee</small>
 
-            <div class="stat-card">
-                <h3>Snow Route</h3>
-                <strong id="snowCount">--</strong>
+                <button type="button" onclick="logout()" class="logout-btn">
+                    Log Out
+                </button>
             </div>
+        </aside>
 
-            <div class="stat-card">
-                <h3>Projects</h3>
-                <strong id="projectCount">--</strong>
-            </div>
+        <main class="main-content">
 
-            <div class="stat-card">
-                <h3>Reviews</h3>
-                <strong id="reviewCount">--</strong>
-            </div>
-        </div>
-        <button onclick="logout()">Logout</button>
-        <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
-        <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
-        <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
-        <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-database-compat.js"></script>
-        <script src="../js/dashboard.js"></script>
-    </body>
+            <header class="topbar">
+                <div>
+                    <p class="eyebrow">GRUNTWORKCO MANAGEMENT</p>
+                    <h1 id="welcomeTitle">Dashboard</h1>
+                    <p class="subtitle">Here's what's happening with your business.</p>
+                </div>
+
+                <span class="user-pill" id="userRoleBadge">Loading</span>
+            </header>
+
+            <section id="overview" class="section">
+                <div class="section-heading">
+                    <h2>Business Overview</h2>
+                    <button type="button" id="refreshBtn" class="btn-secondary">
+                        Refresh Counts
+                    </button>
+                </div>
+
+                <div class="stats-grid">
+                    <article class="stat-card">
+                        <span>Leads</span>
+                        <strong id="leadCount">--</strong>
+                        <small>All inquiries</small>
+                    </article>
+
+                    <article class="stat-card">
+                        <span>Customers</span>
+                        <strong id="customerCount">--</strong>
+                        <small>Customer records</small>
+                    </article>
+
+                    <article class="stat-card">
+                        <span>Quotes</span>
+                        <strong id="quoteCount">--</strong>
+                        <small>All estimates</small>
+                    </article>
+
+                    <article class="stat-card">
+                        <span>Snow Route</span>
+                        <strong id="snowCount">--</strong>
+                        <small>Winter route records</small>
+                    </article>
+
+                    <article class="stat-card">
+                        <span>Projects</span>
+                        <strong id="projectCount">--</strong>
+                        <small>Project records</small>
+                    </article>
+                </div>
+            </section>
+
+            <section id="leads" class="section">
+                <div class="section-heading">
+                    <div>
+                        <h2>Lead Manager</h2>
+                        <p>Manage incoming customers and job inquiries.</p>
+                    </div>
+                </div>
+
+                <div class="manager-grid">
+                    <div class="panel">
+                        <h3>Add a Lead</h3>
+
+                        <form id="leadForm">
+                            <label for="leadName">Customer name</label>
+                            <input id="leadName" type="text" required maxlength="120">
+
+                            <label for="leadPhone">Phone number</label>
+                            <input id="leadPhone" type="tel" maxlength="40">
+
+                            <label for="leadAddress">Address</label>
+                            <input id="leadAddress" type="text" maxlength="255">
+
+                            <label for="leadService">Service</label>
+                            <select id="leadService" required>
+                                <option value="Snow Removal">Snow Removal</option>
+                                <option value="Yard Cleanup">Yard Cleanup</option>
+                                <option value="Lawn Care">Lawn Care</option>
+                                <option value="Weed Removal">Weed Removal</option>
+                                <option value="General Labor">General Labor</option>
+                                <option value="Other">Other</option>
+                            </select>
+
+                            <label for="leadNotes">Notes</label>
+                            <textarea id="leadNotes" rows="3" maxlength="2000"></textarea>
+
+                            <button type="submit" id="saveLeadBtn" class="btn-primary">
+                                Save Lead
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="panel lead-panel">
+                        <div class="panel-heading">
+                            <h3>Leads</h3>
+                            <input id="leadSearch" type="search"
+                                   placeholder="Search leads..." aria-label="Search leads">
+                        </div>
+
+                        <p id="leadStatus" class="status-text" role="status" aria-live="polite">
+                            Loading...
+                        </p>
+
+                        <div id="leadList" class="lead-list"></div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Firebase Compat SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-database-compat.js"></script>
+    <script src="../js/dashboard.js"></script>
+</body>
 </html>
