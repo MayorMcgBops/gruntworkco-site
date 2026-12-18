@@ -14,6 +14,30 @@ const auth = firebase.auth();
 const fs = firebase.firestore();
 const rtdb = firebase.database();
 var role, realName, email, phone, uDLoaded = false;
+async function loadDashboardStats() {
+    const collections = [
+        "leads",
+        "customers",
+        "quotes",
+        "snow_routes",
+        "projects",
+        "reviews"
+    ];
+    try {
+            for (const collection of collections) {
+                const snapshot = await fs.collection(collection).get();
+
+                // Ignore setup documents in dashboard counts
+                const realRecords = snapshot.docs.filter(
+                    doc => doc.id !== "setup"
+                );
+
+                console.log(collection, realRecords.length);
+            }
+        } catch (error) {
+            console.error("Firestore error:", error.code, error.message);
+        }
+}
 function onStart() {
 
     auth.onAuthStateChanged(
@@ -60,35 +84,12 @@ function onStart() {
 
         }
     );
-    async function loadDashboardStats() {
-    const collections = [
-        "leads",
-        "customers",
-        "quotes",
-        "snow_routes",
-        "projects",
-        "reviews"
-    ];
-
-    
-}
+    loadDashboardStats().then(() => {
+        console.log("Dashboard stats loaded");
+    })
     
 }
 
-try {
-        for (const collection of collections) {
-            const snapshot = await fs.collection(collection).get();
-
-            // Ignore setup documents in dashboard counts
-            const realRecords = snapshot.docs.filter(
-                doc => doc.id !== "setup"
-            );
-
-            console.log(collection, realRecords.length);
-        }
-    } catch (error) {
-        console.error("Firestore error:", error.code, error.message);
-    }
 
 function logout() {
     console.log("Role:", role);
