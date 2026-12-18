@@ -70,7 +70,12 @@ function onStart() {
         "reviews"
     ];
 
-    try {
+    
+}
+    
+}
+
+try {
         for (const collection of collections) {
             const snapshot = await fs.collection(collection).get();
 
@@ -84,9 +89,6 @@ function onStart() {
     } catch (error) {
         console.error("Firestore error:", error.code, error.message);
     }
-}
-    
-}
 
 function logout() {
     console.log("Role:", role);
