@@ -15,28 +15,40 @@ const fs = firebase.firestore();
 const rtdb = firebase.database();
 var role, realName, email, phone, uDLoaded = false;
 async function loadDashboardStats() {
-    const collections = [
-        "leads",
-        "customers",
-        "quotes",
-        "snow_routes",
-        "projects",
-        "reviews"
-    ];
+    const collections = {
+        leads: "leadCount",
+        customers: "customerCount",
+        quotes: "quoteCount",
+        snow_routes: "snowCount",
+        projects: "projectCount",
+        reviews: "reviewCount"
+    };
+
     try {
-            for (const collection of collections) {
-                const snapshot = await fs.collection(collection).get();
+        for (const [collectionName, elementId]
+            of Object.entries(collections)) {
 
-                // Ignore setup documents in dashboard counts
-                const realRecords = snapshot.docs.filter(
-                    doc => doc.id !== "setup"
-                );
+            const snapshot = await fs
+                .collection(collectionName)
+                .get();
 
-                console.log(collection, realRecords.length);
+            // Exclude test documents from business counts.
+            const records = snapshot.docs.filter(doc =>
+                doc.id !== "draft-001" &&
+                doc.id !== "draft-002" &&
+                doc.id !== "test-customer-001"
+            );
+
+            const element = document.getElementById(elementId);
+
+            if (element) {
+                element.textContent = records.length;
             }
-        } catch (error) {
-            console.error("Firestore error:", error.code, error.message);
         }
+
+    } catch (error) {
+        console.error("Dashboard loading failed:", error);
+    }
 }
 function onStart() {
 

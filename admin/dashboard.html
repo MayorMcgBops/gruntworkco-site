@@ -4,7 +4,37 @@
         <link rel="icon" href="../images/Logo.png" type="favicon">
     </head>
     <body onload="onStart()">
-        
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h3>Leads</h3>
+                <strong id="leadCount">--</strong>
+            </div>
+
+            <div class="stat-card">
+                <h3>Customers</h3>
+                <strong id="customerCount">--</strong>
+            </div>
+
+            <div class="stat-card">
+                <h3>Quotes</h3>
+                <strong id="quoteCount">--</strong>
+            </div>
+
+            <div class="stat-card">
+                <h3>Snow Route</h3>
+                <strong id="snowCount">--</strong>
+            </div>
+
+            <div class="stat-card">
+                <h3>Projects</h3>
+                <strong id="projectCount">--</strong>
+            </div>
+
+            <div class="stat-card">
+                <h3>Reviews</h3>
+                <strong id="reviewCount">--</strong>
+            </div>
+        </div>
         <button onclick="logout()">Logout</button>
         <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
         <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
