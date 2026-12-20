@@ -48,6 +48,7 @@ function onStart() {
     auth.onAuthStateChanged(async (user) => {
         if (!user) {
             if (stopLeadListener) stopLeadListener();
+            if (stopCustomerListener) stopCustomerListener();
             window.location.replace("./sign-in.html");
             return;
         }
@@ -78,6 +79,7 @@ function onStart() {
             // Load data ONLY after auth and employee lookup succeed.
             await loadDashboardStats();
             subscribeToLeads();
+            subscribeToCustomers();
 
         } catch (error) {
             console.error("Dashboard initialization error:", error);
@@ -86,6 +88,13 @@ function onStart() {
     });
 
     initializeLeadForm();
+    initializeCustomerForm();
+
+    document.getElementById("customerSearch")
+    .addEventListener("input", renderCustomers);
+
+    document.getElementById("cancelCustomerEdit")
+    .addEventListener("click", resetCustomerForm);
 
     document.getElementById("refreshBtn")
         .addEventListener("click", loadDashboardStats);
@@ -321,11 +330,442 @@ function initializeLeadForm() {
 // ============================================================
 
 async function logout() {
+
     try {
-        if (stopLeadListener) stopLeadListener();
+
+        if (stopLeadListener) {
+            stopLeadListener();
+        }
+
+        if (stopCustomerListener) {
+            stopCustomerListener();
+        }
+
         await auth.signOut();
+
         window.location.replace("./sign-in.html");
+
     } catch (error) {
+
         console.error("Logout failed:", error);
+
     }
+
+}
+// =====================================================
+// GRUNTWORKCO CUSTOMER MANAGER
+// =====================================================
+
+let customers = [];
+let editingCustomerId = null;
+let stopCustomerListener = null;
+
+
+// =====================================================
+// LOAD CUSTOMERS
+// =====================================================
+
+function subscribeToCustomers() {
+
+    if (stopCustomerListener) {
+        stopCustomerListener();
+    }
+
+    stopCustomerListener = fs.collection("customers")
+        .onSnapshot(
+
+            (snapshot) => {
+
+                customers = snapshot.docs
+                    .filter(isRealRecord)
+                    .map(doc => ({
+                        ...doc.data(),
+                        id: doc.id
+                    }));
+
+                document.getElementById(
+                    "customerCount"
+                ).textContent = customers.length;
+
+                showCustomerMessage(
+                    customers.length + " customer(s) found."
+                );
+
+                renderCustomers();
+
+            },
+
+            (error) => {
+
+                console.error(
+                    "Customer loading error:",
+                    error
+                );
+
+                showCustomerMessage(
+                    "Unable to load customers: " + error.message
+                );
+
+            }
+
+        );
+
+}
+
+
+// =====================================================
+// CUSTOMER MESSAGES
+// =====================================================
+
+function showCustomerMessage(message) {
+
+    document.getElementById(
+        "customerMessage"
+    ).textContent = message;
+
+}
+
+
+// =====================================================
+// DISPLAY CUSTOMERS
+// =====================================================
+
+function renderCustomers() {
+
+    const container = document.getElementById(
+        "customerList"
+    );
+
+    const search = document.getElementById(
+        "customerSearch"
+    ).value.trim().toLowerCase();
+
+    container.replaceChildren();
+
+    const filteredCustomers = customers.filter(customer => {
+
+        return [
+            customer.name,
+            customer.phone,
+            customer.email,
+            customer.address,
+            customer.neighborhood
+        ].some(value =>
+            String(value || "")
+                .toLowerCase()
+                .includes(search)
+        );
+
+    });
+
+    if (!filteredCustomers.length) {
+
+        const message = document.createElement("p");
+
+        message.className = "empty-message";
+
+        message.textContent = "No matching customers.";
+
+        container.appendChild(message);
+
+        return;
+    }
+
+    filteredCustomers.forEach(customer => {
+
+        const card = document.createElement("article");
+
+        card.className = "customer-card";
+
+        const name = document.createElement("h4");
+
+        name.textContent = customer.name || "Unnamed Customer";
+
+        const details = document.createElement("p");
+
+        details.textContent = [
+            customer.phone,
+            customer.email,
+            customer.address,
+            customer.neighborhood
+        ].filter(Boolean).join(" • ");
+
+        const status = document.createElement("span");
+
+        status.className = "customer-status";
+
+        status.textContent = customer.status || "active";
+
+        const controls = document.createElement("div");
+
+        controls.className = "customer-controls";
+
+        const editButton = document.createElement("button");
+
+        editButton.type = "button";
+        editButton.className = "btn-secondary";
+        editButton.textContent = "Edit";
+
+        editButton.addEventListener("click", () => {
+            editCustomer(customer.id);
+        });
+
+        const deleteButton = document.createElement("button");
+
+        deleteButton.type = "button";
+        deleteButton.className = "delete-btn";
+        deleteButton.textContent = "Delete";
+
+        deleteButton.addEventListener("click", () => {
+            deleteCustomer(customer.id);
+        });
+
+        controls.append(editButton, deleteButton);
+
+        card.append(name, details, status, controls);
+
+        container.appendChild(card);
+
+    });
+
+}
+
+
+// =====================================================
+// SAVE OR UPDATE CUSTOMER
+// =====================================================
+
+function initializeCustomerForm() {
+
+    const form = document.getElementById("customerForm");
+
+    const saveButton = document.getElementById(
+        "saveCustomerBtn"
+    );
+
+    form.addEventListener("submit", async (event) => {
+
+        event.preventDefault();
+
+        if (!currentUser || !currentEmployee) {
+            showCustomerMessage("You must be signed in.");
+            return;
+        }
+
+        const customerData = {
+
+            name: document.getElementById(
+                "customerName"
+            ).value.trim(),
+
+            phone: document.getElementById(
+                "customerPhone"
+            ).value.trim(),
+
+            email: document.getElementById(
+                "customerEmail"
+            ).value.trim(),
+
+            address: document.getElementById(
+                "customerAddress"
+            ).value.trim(),
+
+            neighborhood: document.getElementById(
+                "customerNeighborhood"
+            ).value.trim(),
+
+            status: document.getElementById(
+                "customerStatus"
+            ).value,
+
+            notes: document.getElementById(
+                "customerNotes"
+            ).value.trim(),
+
+            updatedAt:
+                firebase.firestore.FieldValue.serverTimestamp()
+
+        };
+
+        if (!customerData.name) {
+            showCustomerMessage("Customer name is required.");
+            return;
+        }
+
+        saveButton.disabled = true;
+        saveButton.textContent = "Saving...";
+
+        try {
+
+            if (editingCustomerId) {
+
+                await fs.collection("customers")
+                    .doc(editingCustomerId)
+                    .update(customerData);
+
+                showCustomerMessage(
+                    "Customer updated successfully."
+                );
+
+            } else {
+
+                await fs.collection("customers").add({
+
+                    ...customerData,
+
+                    createdAt:
+                        firebase.firestore.FieldValue.serverTimestamp(),
+
+                    createdBy: currentUser.uid,
+
+                    isPlaceholder: false,
+
+                    totalSpent: 0,
+
+                    jobCount: 0
+
+                });
+
+                showCustomerMessage(
+                    "Customer added successfully."
+                );
+
+            }
+
+            resetCustomerForm();
+
+        } catch (error) {
+
+            console.error("Customer save error:", error);
+
+            showCustomerMessage(
+                "Save failed: " + error.message
+            );
+
+        } finally {
+
+            saveButton.disabled = false;
+            saveButton.textContent = "Save Customer";
+
+        }
+
+    });
+
+}
+
+
+// =====================================================
+// EDIT CUSTOMER
+// =====================================================
+
+function editCustomer(id) {
+
+    const customer = customers.find(
+        customer => customer.id === id
+    );
+
+    if (!customer) return;
+
+    editingCustomerId = id;
+
+    document.getElementById("customerName").value =
+        customer.name || "";
+
+    document.getElementById("customerPhone").value =
+        customer.phone || "";
+
+    document.getElementById("customerEmail").value =
+        customer.email || "";
+
+    document.getElementById("customerAddress").value =
+        customer.address || "";
+
+    document.getElementById("customerNeighborhood").value =
+        customer.neighborhood || "";
+
+    document.getElementById("customerStatus").value =
+        customer.status || "active";
+
+    document.getElementById("customerNotes").value =
+        customer.notes || "";
+
+    document.getElementById("customerFormTitle").textContent =
+        "Edit Customer";
+
+    document.getElementById("saveCustomerBtn").textContent =
+        "Update Customer";
+
+    document.getElementById("cancelCustomerEdit").hidden = false;
+
+    document.getElementById("customerForm").scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+
+}
+
+
+// =====================================================
+// RESET FORM
+// =====================================================
+
+function resetCustomerForm() {
+
+    editingCustomerId = null;
+
+    document.getElementById("customerForm").reset();
+
+    document.getElementById("customerFormTitle").textContent =
+        "Add Customer";
+
+    document.getElementById("saveCustomerBtn").textContent =
+        "Save Customer";
+
+    document.getElementById("cancelCustomerEdit").hidden = true;
+
+}
+
+
+// =====================================================
+// DELETE CUSTOMER
+// =====================================================
+
+async function deleteCustomer(id) {
+
+    const customer = customers.find(
+        customer => customer.id === id
+    );
+
+    if (!customer) return;
+
+    const confirmed = confirm(
+        "Permanently delete " +
+        (customer.name || "this customer") +
+        "?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+
+        await fs.collection("customers")
+            .doc(id)
+            .delete();
+
+        if (editingCustomerId === id) {
+            resetCustomerForm();
+        }
+
+        showCustomerMessage("Customer deleted.");
+
+    } catch (error) {
+
+        console.error("Customer deletion failed:", error);
+
+        showCustomerMessage(
+            "Delete failed: " + error.message
+        );
+
+    }
+
 }
