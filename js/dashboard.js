@@ -536,7 +536,7 @@ function renderCustomers() {
 // =====================================================
 
 function initializeCustomerForm() {
-
+    console.log("Customer form initialized!");
     const form = document.getElementById("customerForm");
 
     const saveButton = document.getElementById(
