@@ -608,3 +608,201 @@ input:focus, select:focus, textarea:focus {
     }
 
 }
+
+.side-nav a.active {
+    background: #ffffff;
+    color: #163b27;
+    font-weight: 800;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.side-nav a.active:hover {
+    background: #f1f5f2;
+    color: #163b27;
+}
+
+/* ACTIVE NAVIGATION */
+
+.side-nav a.active {
+    background: white;
+    color: #163b27;
+}
+
+/* CLICKABLE CUSTOMER CARDS */
+
+.customer-card {
+    cursor: pointer;
+}
+
+.customer-card:focus-visible {
+    outline: 3px solid #2c8f48;
+    outline-offset: 3px;
+}
+
+/* CUSTOMER PROFILE MODAL */
+
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+
+    background: rgba(10, 30, 18, 0.65);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 20px;
+}
+
+.modal-overlay[hidden] {
+    display: none;
+}
+
+.modal-content {
+    width: 100%;
+    max-width: 850px;
+    max-height: 90vh;
+
+    overflow-y: auto;
+
+    background: white;
+    border-radius: 20px;
+    padding: 30px;
+
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+
+    margin-bottom: 30px;
+}
+
+.modal-header h2 {
+    margin: 5px 0 12px;
+    font-size: 2rem;
+}
+
+.modal-close {
+    background: #f1f5f2;
+    border: none;
+    border-radius: 10px;
+
+    width: 42px;
+    height: 42px;
+
+    font-size: 1.8rem;
+    cursor: pointer;
+}
+
+.profile-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+.profile-section {
+    background: #f7faf8;
+    border: 1px solid #e4ebe6;
+
+    padding: 22px;
+    border-radius: 14px;
+
+    margin-bottom: 20px;
+}
+
+.profile-section h3 {
+    margin-top: 0;
+    color: #163b27;
+}
+
+.profile-section p {
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+#profileNotes {
+    white-space: pre-wrap;
+}
+
+.job-history-card {
+    background: white;
+    border: 1px solid #dfe9e2;
+
+    border-radius: 10px;
+    padding: 16px;
+    margin-top: 12px;
+}
+
+.job-history-card h4 {
+    margin: 0 0 8px;
+    color: #163b27;
+}
+
+.job-history-card p {
+    color: #6b7d72;
+}
+
+@media (max-width: 700px) {
+
+    .profile-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .modal-content {
+        padding: 20px;
+    }
+
+    .modal-header h2 {
+        font-size: 1.5rem;
+    }
+
+}
+
+.job-card {
+    padding: 22px;
+    margin-bottom: 14px;
+    background: white;
+    border: 1px solid #e4ebe6;
+    border-radius: 14px;
+    transition: 0.2s ease;
+}
+
+.job-card:hover {
+    border-color: #83bc92;
+    box-shadow: 0 6px 20px rgba(22, 59, 39, 0.08);
+}
+
+.job-card h4 {
+    margin: 0 0 8px;
+    color: #163b27;
+}
+
+.job-card p {
+    margin: 8px 0;
+    color: #6b7d72;
+    line-height: 1.6;
+}
+
+.job-controls {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.job-controls button {
+    flex: 1;
+}
+
+#jobFilter {
+    margin-bottom: 18px;
+}
+
+@media (max-width: 700px) {
+    .job-card {
+        padding: 18px;
+    }
+}

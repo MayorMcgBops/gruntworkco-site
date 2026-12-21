@@ -75,11 +75,21 @@ function onStart() {
             // Client-side access check for the UI.
             // Firestore Rules MUST separately enforce access.
             initializeDashboard(employee);
+            initializeJobForm();
 
+            document.getElementById("jobSearch")
+                .addEventListener("input", renderJobs);
+
+            document.getElementById("jobFilter")
+                .addEventListener("change", renderJobs);
+
+            document.getElementById("cancelJobEdit")
+                .addEventListener("click", resetJobForm);
             // Load data ONLY after auth and employee lookup succeed.
             await loadDashboardStats();
             subscribeToLeads();
             subscribeToCustomers();
+            subscribeToJobs();
 
         } catch (error) {
             console.error("Dashboard initialization error:", error);
@@ -341,6 +351,9 @@ async function logout() {
             stopCustomerListener();
         }
 
+        if (stopJobListener) {
+            stopJobListener();
+        }
         await auth.signOut();
 
         window.location.replace("./sign-in.html");
@@ -392,6 +405,8 @@ function subscribeToCustomers() {
                 );
 
                 renderCustomers();
+                populateJobCustomers();
+                renderJobs();
 
             },
 
@@ -441,9 +456,14 @@ function renderCustomers() {
     ).value.trim().toLowerCase();
 
     container.replaceChildren();
-
-    const filteredCustomers = customers.filter(customer => {
-
+    const statusPriority = {
+        potential: 1,
+        prospective: 1,
+        active: 2,
+        inactive: 3
+    };
+    const filteredCustomers = customers
+    .filter(customer => {
         return [
             customer.name,
             customer.phone,
@@ -455,7 +475,19 @@ function renderCustomers() {
                 .toLowerCase()
                 .includes(search)
         );
+    })
+    .sort((a, b) => {
+        const aPriority =
+            statusPriority[a.status] ?? 4;
 
+        const bPriority =
+            statusPriority[b.status] ?? 4;
+
+        if (aPriority !== bPriority) {
+            return aPriority - bPriority;
+        }
+
+        return (a.name || "").localeCompare(b.name || "");
     });
 
     if (!filteredCustomers.length) {
@@ -476,7 +508,28 @@ function renderCustomers() {
         const card = document.createElement("article");
 
         card.className = "customer-card";
+        card.tabIndex = 0;
+        card.setAttribute("role", "button");
+        card.setAttribute("aria-label", "View " + (customer.name || "customer") + " profile");
 
+        card.addEventListener("click", (event) => {
+
+            if (event.target.closest("button")) return;
+
+            openCustomerProfile(customer.id);
+
+        });
+
+        card.addEventListener("keydown", (event) => {
+
+            if (event.target !== card) return;
+
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                openCustomerProfile(customer.id);
+            }
+
+        });
         const name = document.createElement("h4");
 
         name.textContent = customer.name || "Unnamed Customer";
@@ -768,4 +821,367 @@ async function deleteCustomer(id) {
 
     }
 
+}
+
+function updateActiveNavigation() {
+
+    const currentHash = window.location.hash || "#overview";
+
+    document.querySelectorAll(".side-nav a").forEach(link => {
+
+        const isActive =
+            link.getAttribute("href") === currentHash;
+
+        link.classList.toggle("active", isActive);
+
+        if (isActive) {
+            link.setAttribute("aria-current", "page");
+        } else {
+            link.removeAttribute("aria-current");
+        }
+
+    });
+
+}
+
+window.addEventListener("hashchange", updateActiveNavigation);
+window.addEventListener("DOMContentLoaded", updateActiveNavigation);
+
+let activeProfileCustomerId = null;
+
+function setProfileText(id, value) {
+    document.getElementById(id).textContent =
+        value || "Not provided";
+}
+
+async function openCustomerProfile(customerId) {
+
+    const customer = customers.find(
+        customer => customer.id === customerId
+    );
+
+    if (!customer) return;
+
+    activeProfileCustomerId = customerId;
+
+    setProfileText("profileCustomerName", customer.name);
+    setProfileText("profileCustomerStatus", customer.status || "active");
+
+    setProfileText("profilePhone", customer.phone);
+    setProfileText("profileEmail", customer.email);
+    setProfileText("profileAddress", customer.address);
+    setProfileText("profileNeighborhood", customer.neighborhood);
+    setProfileText("profileNotes", customer.notes || "No notes available.");
+
+    document.getElementById("customerProfileModal").hidden = false;
+
+    const jobsContainer = document.getElementById("profileJobs");
+
+    jobsContainer.replaceChildren();
+
+    const loading = document.createElement("p");
+    loading.textContent = "Loading jobs...";
+    jobsContainer.appendChild(loading);
+
+    try {
+
+        const snapshot = await fs.collection("jobs")
+            .where("customerId", "==", customerId)
+            .get();
+
+        // Avoid updating a profile that has since been closed
+        // or switched to another customer.
+        if (activeProfileCustomerId !== customerId) return;
+
+        jobsContainer.replaceChildren();
+
+        if (snapshot.empty) {
+            const empty = document.createElement("p");
+            empty.textContent = "No linked jobs found.";
+            jobsContainer.appendChild(empty);
+            return;
+        }
+
+        snapshot.forEach(doc => {
+
+            const job = doc.data();
+
+            const card = document.createElement("div");
+            card.className = "job-history-card";
+
+            const title = document.createElement("h4");
+            title.textContent = job.title || job.service || "Untitled Job";
+
+            const description = document.createElement("p");
+            description.textContent = job.notes || "No notes.";
+
+            const details = document.createElement("p");
+            details.textContent = [
+                job.service,
+                job.status
+            ].filter(Boolean).join(" • ");
+
+            card.append(title, description, details);
+            jobsContainer.appendChild(card);
+
+        });
+
+    } catch (error) {
+
+        if (activeProfileCustomerId !== customerId) return;
+
+        jobsContainer.replaceChildren();
+
+        const message = document.createElement("p");
+        message.textContent = "Unable to load jobs: " + error.message;
+        jobsContainer.appendChild(message);
+
+    }
+
+}
+
+function closeCustomerProfile() {
+    activeProfileCustomerId = null;
+    document.getElementById("customerProfileModal").hidden = true;
+}
+
+document.getElementById("closeCustomerProfile")
+    .addEventListener("click", closeCustomerProfile);
+
+document.getElementById("customerProfileModal")
+    .addEventListener("click", (event) => {
+        if (event.target.id === "customerProfileModal") {
+            closeCustomerProfile();
+        }
+    });
+
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+        closeCustomerProfile();
+    }
+});
+
+// =====================================================
+// GRUNTWORKCO JOB MANAGER
+// =====================================================
+
+let jobs = [];
+let editingJobId = null;
+let stopJobListener = null;
+
+function showJobMessage(message) {
+    document.getElementById("jobMessage").textContent = message;
+}
+
+function populateJobCustomers() {
+    const select = document.getElementById("jobCustomer");
+    const previousValue = select.value;
+
+    select.replaceChildren();
+
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Select customer";
+    select.appendChild(placeholder);
+
+    [...customers]
+        .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
+        .forEach(customer => {
+            const option = document.createElement("option");
+            option.value = customer.id;
+            option.textContent = customer.name || "Unnamed Customer";
+            select.appendChild(option);
+        });
+
+    select.value = previousValue;
+
+    if (!select.value) select.value = "";
+}
+
+function subscribeToJobs() {
+    if (stopJobListener) stopJobListener();
+
+    stopJobListener = fs.collection("jobs").onSnapshot(
+        snapshot => {
+            jobs = snapshot.docs.map(doc => ({
+                ...doc.data(),
+                id: doc.id
+            }));
+
+            renderJobs();
+            showJobMessage(jobs.length + " job(s) found.");
+        },
+        error => {
+            console.error("Jobs loading error:", error);
+            showJobMessage("Unable to load jobs: " + error.message);
+        }
+    );
+}
+
+function renderJobs() {
+    const container = document.getElementById("jobList");
+    const search = document.getElementById("jobSearch")
+        .value.trim().toLowerCase();
+    const filter = document.getElementById("jobFilter").value;
+
+    container.replaceChildren();
+
+    const visibleJobs = jobs
+        .filter(job => filter === "all" || job.status === filter)
+        .filter(job => {
+            const customer = customers.find(c => c.id === job.customerId);
+            const customerName = customer?.name || "";
+
+            return [
+                job.title,
+                job.service,
+                job.notes,
+                customerName
+            ].some(value =>
+                String(value || "").toLowerCase().includes(search)
+            );
+        })
+        .sort((a, b) =>
+            (a.scheduledDate || "9999").localeCompare(
+                b.scheduledDate || "9999"
+            )
+        );
+
+    if (!visibleJobs.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "No matching jobs.";
+        container.appendChild(empty);
+        return;
+    }
+
+    visibleJobs.forEach(job => {
+        const customer = customers.find(c => c.id === job.customerId);
+
+        const card = document.createElement("article");
+        card.className = "job-card";
+
+        const title = document.createElement("h4");
+        title.textContent = job.title || "Untitled Job";
+
+        const details = document.createElement("p");
+        details.textContent = [
+            customer?.name || "Unknown Customer",
+            job.service,
+            job.scheduledDate || "Unscheduled",
+            job.status
+        ].filter(Boolean).join(" • ");
+
+        const price = document.createElement("p");
+        price.textContent =
+            "$" + Number(job.price || 0).toFixed(2) +
+            " • " + (job.paymentStatus || "unpaid");
+
+        const controls = document.createElement("div");
+        controls.className = "job-controls";
+
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.className = "btn-secondary";
+        editButton.textContent = "Edit";
+        editButton.addEventListener("click", () => editJob(job.id));
+
+        controls.appendChild(editButton);
+        card.append(title, details, price, controls);
+        container.appendChild(card);
+    });
+}
+
+function initializeJobForm() {
+    const form = document.getElementById("jobForm");
+    const saveButton = document.getElementById("saveJobBtn");
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+
+        if (!currentUser || !currentEmployee) {
+            showJobMessage("You must be signed in.");
+            return;
+        }
+
+        const customerId = document.getElementById("jobCustomer").value;
+        const title = document.getElementById("jobTitle").value.trim();
+        const price = Number(document.getElementById("jobPrice").value);
+
+        if (!customerId || !title || !Number.isFinite(price) || price < 0) {
+            showJobMessage("Enter a customer, title, and valid price.");
+            return;
+        }
+
+        const jobData = {
+            customerId,
+            title,
+            service: document.getElementById("jobService").value,
+            scheduledDate: document.getElementById("jobDate").value,
+            status: document.getElementById("jobStatus").value,
+            price,
+            paymentStatus: document.getElementById("jobPaymentStatus").value,
+            notes: document.getElementById("jobNotes").value.trim(),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+
+        saveButton.disabled = true;
+        saveButton.textContent = "Saving...";
+
+        try {
+            if (editingJobId) {
+                await fs.collection("jobs")
+                    .doc(editingJobId).update(jobData);
+                showJobMessage("Job updated.");
+            } else {
+                await fs.collection("jobs").add({
+                    ...jobData,
+                    createdBy: currentUser.uid,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                showJobMessage("Job created.");
+            }
+
+            resetJobForm();
+        } catch (error) {
+            console.error("Job save error:", error);
+            showJobMessage("Save failed: " + error.message);
+        } finally {
+            saveButton.disabled = false;
+            saveButton.textContent = editingJobId ? "Update Job" : "Save Job";
+        }
+    });
+}
+
+function editJob(id) {
+    const job = jobs.find(j => j.id === id);
+    if (!job) return;
+
+    editingJobId = id;
+
+    document.getElementById("jobCustomer").value = job.customerId || "";
+    document.getElementById("jobTitle").value = job.title || "";
+    document.getElementById("jobService").value = job.service || "Other";
+    document.getElementById("jobDate").value = job.scheduledDate || "";
+    document.getElementById("jobStatus").value = job.status || "scheduled";
+    document.getElementById("jobPrice").value = job.price ?? 0;
+    document.getElementById("jobPaymentStatus").value =
+        job.paymentStatus || "unpaid";
+    document.getElementById("jobNotes").value = job.notes || "";
+
+    document.getElementById("jobFormTitle").textContent = "Edit Job";
+    document.getElementById("saveJobBtn").textContent = "Update Job";
+    document.getElementById("cancelJobEdit").hidden = false;
+
+    document.getElementById("jobForm").scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+}
+
+function resetJobForm() {
+    editingJobId = null;
+    document.getElementById("jobForm").reset();
+    document.getElementById("jobFormTitle").textContent = "Create Job";
+    document.getElementById("saveJobBtn").textContent = "Save Job";
+    document.getElementById("cancelJobEdit").hidden = true;
 }

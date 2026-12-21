@@ -34,6 +34,7 @@
                 <a href="#leads">Leads</a>
                 <a href="#overview">Business Stats</a>
                 <a href="#customers">Customers</a>
+                <a href="#jobs">Jobs</a>
             </nav>
 
             <div class="sidebar-bottom">
@@ -277,6 +278,160 @@
 
             </div>
 
+        </section>
+        <!-- CUSTOMER PROFILE MODAL -->
+
+        <div id="customerProfileModal" class="modal-overlay" hidden>
+
+            <div
+                class="modal-content"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="profileCustomerName"
+            >
+
+                <div class="modal-header">
+
+                    <div>
+                        <p class="eyebrow">CUSTOMER PROFILE</p>
+                        <h2 id="profileCustomerName">Customer</h2>
+                        <span id="profileCustomerStatus" class="customer-status"></span>
+                    </div>
+
+                    <button
+                        type="button"
+                        id="closeCustomerProfile"
+                        class="modal-close"
+                        aria-label="Close customer profile"
+                    >
+                        &times;
+                    </button>
+
+                </div>
+
+                <div class="profile-grid">
+
+                    <div class="profile-section">
+                        <h3>Contact Information</h3>
+
+                        <p><strong>Phone:</strong> <span id="profilePhone"></span></p>
+                        <p><strong>Email:</strong> <span id="profileEmail"></span></p>
+                        <p><strong>Address:</strong> <span id="profileAddress"></span></p>
+                        <p><strong>Neighborhood:</strong> <span id="profileNeighborhood"></span></p>
+                    </div>
+
+                    <div class="profile-section">
+                        <h3>Customer Notes</h3>
+                        <p id="profileNotes">No notes available.</p>
+                    </div>
+
+                </div>
+
+                <div class="profile-section">
+                    <h3>Past Jobs</h3>
+                    <div id="profileJobs">
+                        <p>Loading jobs...</p>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+        <section id="jobs" class="section">
+        <div class="section-heading">
+            <div>
+                <h2>Job Manager</h2>
+                <p>Schedule jobs, track work, and manage payments.</p>
+            </div>
+        </div>
+
+        <div class="manager-grid">
+
+            <div class="panel">
+                <h3 id="jobFormTitle">Create Job</h3>
+
+                <form id="jobForm">
+
+                    <label for="jobCustomer">Customer *</label>
+                    <select id="jobCustomer" required>
+                        <option value="">Select customer</option>
+                    </select>
+
+                    <label for="jobTitle">Job Title *</label>
+                    <input id="jobTitle" type="text" required maxlength="120">
+
+                    <label for="jobService">Service</label>
+                    <select id="jobService">
+                        <option value="Snow Removal">Snow Removal</option>
+                        <option value="Yard Cleanup">Yard Cleanup</option>
+                        <option value="Lawn Care">Lawn Care</option>
+                        <option value="General Labor">General Labor</option>
+                        <option value="Other">Other</option>
+                    </select>
+
+                    <label for="jobDate">Scheduled Date</label>
+                    <input id="jobDate" type="date">
+
+                    <label for="jobStatus">Job Status</label>
+                    <select id="jobStatus">
+                        <option value="scheduled">Scheduled</option>
+                        <option value="in-progress">In Progress</option>
+                        <option value="completed">Completed</option>
+                        <option value="canceled">Canceled</option>
+                    </select>
+
+                    <label for="jobPrice">Price ($)</label>
+                    <input id="jobPrice" type="number" min="0" step="0.01" value="0">
+
+                    <label for="jobPaymentStatus">Payment Status</label>
+                    <select id="jobPaymentStatus">
+                        <option value="unpaid">Unpaid</option>
+                        <option value="partial">Partially Paid</option>
+                        <option value="paid">Paid</option>
+                    </select>
+
+                    <label for="jobNotes">Job Notes</label>
+                    <textarea id="jobNotes" rows="4"></textarea>
+
+                    <button type="submit" id="saveJobBtn" class="btn-primary">
+                        Save Job
+                    </button>
+
+                    <button type="button" id="cancelJobEdit" class="btn-secondary" hidden>
+                        Cancel Editing
+                    </button>
+
+                </form>
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <h3>Jobs</h3>
+                    <input
+                        id="jobSearch"
+                        type="search"
+                        placeholder="Search jobs..."
+                        aria-label="Search jobs"
+                    >
+                </div>
+
+                <label for="jobFilter">Filter by status</label>
+                <select id="jobFilter">
+                    <option value="all">All Jobs</option>
+                    <option value="scheduled">Scheduled</option>
+                    <option value="in-progress">In Progress</option>
+                    <option value="completed">Completed</option>
+                    <option value="canceled">Canceled</option>
+                </select>
+
+                <p id="jobMessage" class="status-text" role="status" aria-live="polite">
+                    Loading jobs...
+                </p>
+
+                <div id="jobList"></div>
+            </div>
+
+        </div>
         </section>
         </main>
     </div>
