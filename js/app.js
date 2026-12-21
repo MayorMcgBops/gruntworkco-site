@@ -471,3 +471,69 @@ window.addEventListener("scroll", () => {
     });
 
 });
+
+const drivewayCheckbox =
+    document.getElementById("applyDriveway");
+
+const drivewaySizeGroup =
+    document.getElementById("drivewaySizeGroup");
+
+const drivewaySizeSelect =
+    document.getElementById("snowDrivewaySize");
+
+function updateDrivewaySizeVisibility() {
+
+    if (!drivewayCheckbox || !drivewaySizeGroup || !drivewaySizeSelect) return;
+    const drivewaySelected = drivewayCheckbox.checked;
+
+    drivewaySizeGroup.hidden = !drivewaySelected;
+
+    drivewaySizeSelect.required = drivewaySelected;
+
+    if (!drivewaySelected) {
+        drivewaySizeSelect.value = "";
+    }
+
+}
+
+if (drivewayCheckbox) drivewayCheckbox.addEventListener(
+    "change",
+    updateDrivewaySizeVisibility
+);
+
+updateDrivewaySizeVisibility();
+// Public snow application: validates locally. A secure submission backend is still required.
+function initializeSnowApplication() {
+    const form = document.getElementById("snowApplicationForm");
+    if (!form) return;
+    const message = document.getElementById("snowApplicationMessage");
+    form.addEventListener("submit", event => {
+        event.preventDefault();
+        if (!form.reportValidity()) return;
+        const application = {
+            name: document.getElementById("snowName").value.trim(),
+            email: document.getElementById("snowEmail").value.trim(),
+            phone: document.getElementById("snowPhone").value.trim(),
+            address: document.getElementById("snowPropertyAddress").value.trim(),
+            neighborhood: document.getElementById("snowNeighborhood").value.trim(),
+            driveway: document.getElementById("applyDriveway").checked,
+            drivewaySize: document.getElementById("applyDriveway").checked ? document.getElementById("snowDrivewaySize").value : "",
+            sidewalk: document.getElementById("applySidewalk").checked,
+            walkway: document.getElementById("applyWalkway").checked,
+            iceMelt: document.getElementById("applyIceMelt").checked,
+            frequency: document.getElementById("snowFrequency").value,
+            notes: document.getElementById("snowApplicationNotes").value.trim()
+        };
+        if (!application.driveway && !application.sidewalk && !application.walkway && !application.iceMelt) {
+            message.textContent = "Please select at least one snow service.";
+            return;
+        }
+        if (!application.name || !application.email || !application.phone || !application.address) {
+            message.textContent = "Please complete all required contact fields.";
+            return;
+        }
+        // The backend will receive application once securely connected.
+        message.textContent = "Your form is complete, but online submission is not connected yet. Please call or text GruntWorkCo to apply.";
+    });
+}
+document.addEventListener("DOMContentLoaded", initializeSnowApplication);

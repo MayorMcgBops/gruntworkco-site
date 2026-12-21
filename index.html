@@ -257,9 +257,7 @@ class="hero">
     <div class="slider-handle">
         ⇆
     </div>
-
-
-
+    </div>
 </section>
 
 
@@ -546,8 +544,6 @@ OUR STORY
         </h2>
 
     </div>
-    <section id="ourstory" class="ourstory">
-
     <div class="story-top">
 
         <div class="story-image">
@@ -676,7 +672,7 @@ SNOW ROUTE BANNER
     </div>
 
     <a
-    href="#contact"
+    href="#snow-application"
     class="btn btn-light">
 
         Join Snow List
@@ -685,6 +681,159 @@ SNOW ROUTE BANNER
 
 </section>
 
+
+<section id="snow-application" class="snow-application">
+
+    <div class="snow-application-header">
+        <span class="section-label">WINTER SERVICES</span>
+
+        <h2>Join the GruntWorkCo Snow Route</h2>
+
+        <p>
+            Spend less time shoveling and more time enjoying winter.
+            Apply for a spot on our neighborhood snow removal route.
+        </p>
+    </div>
+
+    <form id="snowApplicationForm">
+
+        <h3>Contact Information</h3>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="snowName">Full Name *</label>
+                <input type="text" id="snowName"
+                       maxlength="120" required>
+            </div>
+
+            <div class="form-group">
+                <label for="snowEmail">Email *</label>
+                <input type="email" id="snowEmail"
+                       maxlength="254" required>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="snowPhone">Phone Number *</label>
+            <input type="tel" id="snowPhone"
+                   maxlength="40" required>
+        </div>
+
+        <h3>Property Information</h3>
+
+        <div class="form-group">
+            <label for="snowPropertyAddress">
+                Service Address *
+            </label>
+
+            <input
+                type="text"
+                id="snowPropertyAddress"
+                maxlength="255"
+                required
+            >
+        </div>
+
+        <div class="form-group">
+            <label for="snowNeighborhood">
+                Neighborhood
+            </label>
+
+            <input
+                type="text"
+                id="snowNeighborhood"
+                maxlength="120"
+            >
+        </div>
+        <div class="form-group" id="drivewaySizeGroup" hidden>
+
+        <label for="snowDrivewaySize">
+            Driveway Size *
+        </label>
+
+        <select id="snowDrivewaySize">
+            <option value="">Select driveway size</option>
+            <option value="1">1-Car Driveway</option>
+            <option value="2">2-Car Driveway</option>
+            <option value="3">3-Car Driveway</option>
+            <option value="4">4-Car Driveway</option>
+            <option value="5">5-Car Driveway</option>
+            <option value="6">6-Car Driveway</option>
+            <option value="6-plus">6+ Car Driveway</option>
+            <option value="unknown">Not Sure</option>
+        </select>
+
+    </div>
+        <h3>Requested Services</h3>
+
+        <div class="snow-service-options">
+
+            <label>
+                <input type="checkbox" id="applyDriveway">
+                Driveway Snow Removal
+            </label>
+
+            <label>
+                <input type="checkbox" id="applySidewalk">
+                Sidewalk Snow Removal
+            </label>
+
+            <label>
+                <input type="checkbox" id="applyWalkway">
+                Front Walkway
+            </label>
+
+            <label>
+                <input type="checkbox" id="applyIceMelt">
+                Ice Melt Application
+            </label>
+
+        </div>
+
+        <h3>Service Preferences</h3>
+
+        <div class="form-group">
+            <label for="snowFrequency">
+                Preferred Service Frequency
+            </label>
+
+            <select id="snowFrequency">
+                <option value="every-storm">Every Snowfall</option>
+                <option value="as-needed">As Needed</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="snowApplicationNotes">
+                Additional Information
+            </label>
+
+            <textarea
+                id="snowApplicationNotes"
+                rows="4"
+                maxlength="2000"
+                placeholder="Gate access, parking instructions, special requests..."
+            ></textarea>
+        </div>
+
+        <p class="application-disclaimer">
+            Submitting an application does not guarantee a spot
+            on the route. GruntWorkCo will review your request
+            and contact you regarding availability and pricing.
+        </p>
+
+        <label class="snow-consent"><input type="checkbox" id="snowConsent" required> I agree to be contacted about this application.</label>
+          <button type="submit" id="submitSnowApplication">
+            Apply for Snow Removal
+        </button>
+
+        <p id="snowApplicationMessage"
+           role="status"
+           aria-live="polite"></p>
+
+    </form>
+
+</section>
 
 <!-- ======================================================
 SERVICE AREA
