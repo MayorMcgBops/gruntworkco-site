@@ -825,7 +825,7 @@ async function deleteCustomer(id) {
 
 function updateActiveNavigation() {
 
-    const currentHash = window.location.hash || "#overview";
+    const currentHash = window.location.hash || "#top";
 
     document.querySelectorAll(".side-nav a").forEach(link => {
 
