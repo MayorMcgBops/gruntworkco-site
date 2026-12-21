@@ -101,7 +101,12 @@ async function getGoogleAccessToken(env) {
     }
 
     const result = await response.json();
-
+    if (!result.success) {
+    console.error("Turnstile verification failed:", {
+        errorCodes: result["error-codes"] || [],
+        hostname: result.hostname || null
+    });
+}
     return result.access_token;
 }
 
