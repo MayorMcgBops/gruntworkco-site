@@ -75,7 +75,6 @@ function onStart() {
             // Client-side access check for the UI.
             // Firestore Rules MUST separately enforce access.
             initializeDashboard(employee);
-            initializeJobForm();
 
             document.getElementById("jobSearch")
                 .addEventListener("input", renderJobs);
@@ -99,6 +98,8 @@ function onStart() {
 
     initializeLeadForm();
     initializeCustomerForm();
+    initializeScrollSpy();
+    initializeJobForm();
 
     document.getElementById("customerSearch")
     .addEventListener("input", renderCustomers);
@@ -127,6 +128,9 @@ function initializeDashboard(employee) {
 
     document.getElementById("loadingScreen").hidden = true;
     document.getElementById("dashboardApp").hidden = false;
+    requestAnimationFrame(() => {
+        window.dispatchEvent(new Event("scroll"));
+    });
 }
 
 // ============================================================
@@ -852,29 +856,77 @@ async function deleteCustomer(id) {
 
 }
 
-function updateActiveNavigation() {
+// =====================================================
+// SCROLLSPY NAVIGATION
+// =====================================================
 
-    const currentHash = window.location.hash || "#top";
+function initializeScrollSpy() {
 
-    document.querySelectorAll(".side-nav a").forEach(link => {
+    const links = document.querySelectorAll(".side-nav a");
 
-        const isActive =
-            link.getAttribute("href") === currentHash;
+    const sections = [
+        { id: "top", nav: "#top" },
+        { id: "leads", nav: "#leads" },
+        { id: "customers", nav: "#customers" },
+        { id: "jobs", nav: "#jobs" }
+    ];
 
-        link.classList.toggle("active", isActive);
+    function updateActiveSection() {
 
-        if (isActive) {
-            link.setAttribute("aria-current", "page");
-        } else {
-            link.removeAttribute("aria-current");
+        const scrollPosition = window.scrollY + 180;
+
+        let activeNav = "#top";
+
+        sections.forEach(section => {
+
+            const element = document.getElementById(section.id);
+
+            if (element && element.offsetTop <= scrollPosition) {
+                activeNav = section.nav;
+            }
+
+        });
+
+        links.forEach(link => {
+
+            const isActive =
+                link.getAttribute("href") === activeNav;
+
+            link.classList.toggle("active", isActive);
+
+            if (isActive) {
+                link.setAttribute("aria-current", "location");
+            } else {
+                link.removeAttribute("aria-current");
+            }
+
+        });
+
+    }
+
+    let ticking = false;
+
+    window.addEventListener("scroll", () => {
+
+        if (!ticking) {
+
+            window.requestAnimationFrame(() => {
+                updateActiveSection();
+                ticking = false;
+            });
+
+            ticking = true;
+
         }
 
-    });
+    }, { passive: true });
 
+    window.addEventListener("resize", updateActiveSection);
+
+    window.addEventListener("hashchange", updateActiveSection);
+
+    updateActiveSection();
 }
-
-window.addEventListener("hashchange", updateActiveNavigation);
-window.addEventListener("DOMContentLoaded", updateActiveNavigation);
 
 let activeProfileCustomerId = null;
 
