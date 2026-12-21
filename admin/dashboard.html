@@ -337,6 +337,94 @@
             </div>
 
         </div>
+        <!-- JOB PROFILE MODAL -->
+
+        <div id="jobProfileModal" class="modal-overlay" hidden>
+
+            <div
+                class="modal-content"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="profileJobTitle"
+                tabindex="-1"
+            >
+
+                <div class="modal-header">
+
+                    <div>
+                        <p class="eyebrow">JOB DETAILS</p>
+
+                        <h2 id="profileJobTitle">Job</h2>
+
+                        <span
+                            id="profileJobStatus"
+                            class="customer-status"
+                        ></span>
+                    </div>
+
+                    <button
+                        type="button"
+                        id="closeJobProfile"
+                        class="modal-close"
+                        aria-label="Close job details"
+                    >
+                        &times;
+                    </button>
+
+                </div>
+
+                <div class="profile-grid">
+
+                    <div class="profile-section">
+                        <h3>Job Information</h3>
+
+                        <p>
+                            <strong>Customer:</strong>
+                            <span id="profileJobCustomer"></span>
+                        </p>
+
+                        <p>
+                            <strong>Service:</strong>
+                            <span id="profileJobService"></span>
+                        </p>
+
+                        <p>
+                            <strong>Scheduled:</strong>
+                            <span id="profileJobDate"></span>
+                        </p>
+
+                        <p>
+                            <strong>Price:</strong>
+                            <span id="profileJobPrice"></span>
+                        </p>
+
+                        <p>
+                            <strong>Payment:</strong>
+                            <span id="profileJobPayment"></span>
+                        </p>
+                    </div>
+
+                    <div class="profile-section">
+                        <h3>Job Notes</h3>
+
+                        <p id="profileJobNotes">
+                            No notes available.
+                        </p>
+                    </div>
+
+                </div>
+
+                <button
+                    type="button"
+                    id="editProfileJob"
+                    class="btn-primary"
+                >
+                    Edit Job
+                </button>
+
+            </div>
+
+        </div>
         <section id="jobs" class="section">
         <div class="section-heading">
             <div>
