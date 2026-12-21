@@ -865,7 +865,8 @@ function initializeScrollSpy() {
     const links = document.querySelectorAll(".side-nav a");
 
     const sections = [
-        { id: "top", nav: "#top" },
+        { id: "overview", nav: "#overview" },
+        { id: "businessStats", nav: "#businessStats" },
         { id: "leads", nav: "#leads" },
         { id: "customers", nav: "#customers" },
         { id: "jobs", nav: "#jobs" }
@@ -873,7 +874,7 @@ function initializeScrollSpy() {
 
     function updateActiveSection() {
 
-        const scrollPosition = window.scrollY + 180;
+        const scrollPosition = window.scrollY + 120;
 
         let activeNav = "#top";
 

@@ -30,8 +30,8 @@
             </div>
 
             <nav class="side-nav" aria-label="Dashboard navigation">
-                <a href="#top">Overview</a>
-                <a href="#overview">Business Stats</a>
+                <a href="#overview">Overview</a>
+                <a href="#businessStats">Business Stats</a>
                 <a href="#leads">Leads</a>
                 <a href="#customers">Customers</a>
                 <a href="#jobs">Jobs</a>
@@ -47,19 +47,30 @@
             </div>
         </aside>
 
-        <main class="main-content" id="top">
+        <main class="main-content">
 
-            <header class="topbar">
-                <div>
-                    <p class="eyebrow">GRUNTWORKCO MANAGEMENT</p>
-                    <h1 id="welcomeTitle">Dashboard</h1>
-                    <p class="subtitle">Here's what's happening with your business.</p>
-                </div>
+            <!-- OVERVIEW SECTION -->
+            <section id="overview" class="overview-section">
 
-                <span class="user-pill" id="userRoleBadge">Loading</span>
-            </header>
+                <header class="topbar">
+                    <div>
+                        <p class="eyebrow">GRUNTWORKCO MANAGEMENT</p>
 
-            <section id="overview" class="section">
+                        <h1 id="welcomeTitle">Dashboard</h1>
+
+                        <p class="subtitle">
+                            Here's what's happening with your business.
+                        </p>
+                    </div>
+
+                    <span class="user-pill" id="userRoleBadge">
+                        Loading
+                    </span>
+                </header>
+
+            </section>
+
+            <section id="businessStats" class="section">
                 <div class="section-heading">
                     <h2>Business Stats</h2>
                     <button type="button" id="refreshBtn" class="btn-secondary">
