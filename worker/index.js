@@ -265,6 +265,13 @@ async function saveApplication(application, env) {
     );
 
     if (!response.ok) {
+        const errorBody = await response.text();
+
+        console.error("Firestore API error:", {
+            status: response.status,
+            body: errorBody.slice(0, 1500)
+        });
+
         throw new Error("Firestore save failed");
     }
 
