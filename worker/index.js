@@ -341,7 +341,11 @@ export default {
                 }, 400);
             }
 
-            console.error("Application processing failed");
+            console.error("Application processing failed:", {
+                name: error.name,
+                message: error.message,
+                stack: error.stack
+            });
 
             return json({
                 error: "Unable to submit application right now."
