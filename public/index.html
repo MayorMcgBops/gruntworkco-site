@@ -12,7 +12,11 @@ content="Yard cleanup, leaf removal, snow shoveling, junk hauling assistance, an
 
 <link rel="stylesheet" href="css/style.css">
 <link rel="icon" href="images/Logo.png" type="favicon">
-
+<script
+    src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+    async
+    defer
+></script>
 </head>
 
 <body>
@@ -823,7 +827,11 @@ SNOW ROUTE BANNER
         </p>
 
         <label class="snow-consent"><input type="checkbox" id="snowConsent" required> I agree to be contacted about this application.</label>
-          <button type="submit" id="submitSnowApplication">
+        <div
+        class="cf-turnstile"
+        data-sitekey="0x4AAAAAAG527CyF3UNUlQP7"
+        ></div>
+        <button type="submit" id="submitSnowApplication">
             Apply for Snow Removal
         </button>
 
