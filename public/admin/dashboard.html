@@ -36,6 +36,7 @@
                 <a href="#customers">Customers</a>
                 <a href="#jobs">Jobs</a>
                 <a href="#quotes">Quotes</a>
+                <a href="#snowApplications">Snow Applications</a>
                 <a href="#snowRoutes">Snow Routes</a>
             </nav>
 
@@ -593,7 +594,20 @@
                 </div>
             </div>
         </section>
-        <section id="snowRoutes" class="section">
+        <section id="snowApplications" class="section">
+  <div class="section-heading"><div><h2>Snow Applications</h2><p>Private estimates. Review neighborhood eligibility and confirm customer agreement before activating.</p></div></div>
+  <div class="stats-grid">
+    <article class="stat-card"><span>Pending applications</span><strong id="snowApplicationCount">--</strong></article>
+    <article class="stat-card"><span>Active route revenue per visit</span><strong id="snowProjectedRevenue">--</strong></article>
+  </div>
+  <div class="panel">
+    <label for="snowApplicationFilter">Show applications</label>
+    <select id="snowApplicationFilter"><option value="pending">Pending</option><option value="quoted">Quoted</option><option value="active">Active</option><option value="declined">Declined</option><option value="all">All</option></select>
+    <p id="snowApplicationStatus" class="status-text" role="status" aria-live="polite">Waiting for sign-in...</p>
+    <div id="snowApplicationList" class="lead-list"></div>
+  </div>
+</section>
+<section id="snowRoutes" class="section">
             <div class="section-heading">
                 <div>
                     <h2>Snow Route Manager</h2>

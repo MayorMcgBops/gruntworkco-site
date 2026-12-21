@@ -51,6 +51,8 @@ let currentEmployee = null;
 let currentUser = null;
 let leads = [];
 let stopLeadListener = null;
+let stopSnowApplicationListener = null;
+let stopSnowRevenueListener = null;
 
 // Known setup records. Remove these after deleting test data.
 const testDocumentIds = new Set([
@@ -82,6 +84,8 @@ function onStart() {
     auth.onAuthStateChanged(async (user) => {
         if (!user) {
             if (stopLeadListener) stopLeadListener();
+            if (stopSnowApplicationListener) stopSnowApplicationListener();
+            if (stopSnowRevenueListener) stopSnowRevenueListener();
             if (stopCustomerListener) stopCustomerListener();
             window.location.replace("./sign-in.html");
             return;
@@ -125,6 +129,8 @@ function onStart() {
             subscribeToJobs();
             businessManagers.quotes.start();
             businessManagers.snow_routes.start();
+            subscribeSnowApplications();
+            subscribeSnowRevenue();
 
         } catch (error) {
             console.error("Dashboard initialization error:", error);
@@ -140,6 +146,7 @@ function onStart() {
     initializeJobForm();
     initializeQuoteManager();
     initializeSnowManager();
+    document.getElementById("snowApplicationFilter").addEventListener("change", renderSnowApplications);
 
     document.getElementById("customerSearch")
     .addEventListener("input", renderCustomers);
@@ -260,36 +267,6 @@ function renderLeads() {
     visibleLeads.forEach(lead => {
         const card = document.createElement("article");
         card.className = "lead-card";
-        card.tabIndex = 0;
-
-        card.setAttribute("role", "button");
-
-        card.setAttribute(
-            "aria-label",
-            "View job: " + (job.title || "Untitled Job")
-        );
-
-        card.addEventListener("click", event => {
-
-            if (event.target.closest("button")) return;
-
-            openJobProfile(job.id);
-
-        });
-
-        card.addEventListener("keydown", event => {
-
-            if (event.target !== card) return;
-
-            if (event.key === "Enter" || event.key === " ") {
-
-                event.preventDefault();
-
-                openJobProfile(job.id);
-
-            }
-
-        });
         const title = document.createElement("h4");
         title.textContent = lead.name || "Unnamed Lead";
 
@@ -419,6 +396,8 @@ async function logout() {
         if (stopLeadListener) {
             stopLeadListener();
         }
+        if (stopSnowApplicationListener) stopSnowApplicationListener();
+        if (stopSnowRevenueListener) stopSnowRevenueListener();
 
         if (stopCustomerListener) {
             stopCustomerListener();
@@ -912,6 +891,7 @@ function initializeScrollSpy() {
         { id: "customers", nav: "#customers" },
         { id: "jobs", nav: "#jobs" },
         { id: "quotes", nav: "#quotes" },
+        { id: "snowApplications", nav: "#snowApplications" },
         { id: "snowRoutes", nav: "#snowRoutes" }
     ];
 
@@ -1969,5 +1949,102 @@ function initializeSnowManager() {
         if (customer && !$("snowAddress").value.trim()) {
             $("snowAddress").value = customer.address || "";
         }
+    });
+}
+// SNOW APPLICATION REVIEW: all estimates stay inside the authenticated CRM.
+const SNOW_RATES = { base: 35, driveway: { "1": 10, "2": 15, "3": 20, "4": 30, "5": 40 }, iceMelt: 15 };
+let snowApplications = [];
+function snowMoney(n) { return "$" + Number(n).toFixed(2); }
+function estimateSnow(a) {
+    if (a.requiresManualQuote || (a.driveway && !Object.prototype.hasOwnProperty.call(SNOW_RATES.driveway, String(a.drivewaySize)))) return null;
+    return SNOW_RATES.base + (a.driveway ? SNOW_RATES.driveway[String(a.drivewaySize)] : 0) + (a.iceMelt ? SNOW_RATES.iceMelt : 0);
+}
+function snowNode(tag, text, className) {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    if (className) el.className = className;
+    return el;
+}
+function snowStatus(text) { document.getElementById("snowApplicationStatus").textContent = text; }
+function subscribeSnowApplications() {
+    if (stopSnowApplicationListener) stopSnowApplicationListener();
+    stopSnowApplicationListener = fs.collection("snow_applications").onSnapshot(snapshot => {
+        snowApplications = snapshot.docs.filter(isRealRecord).map(doc => ({ id: doc.id, ...doc.data() }));
+        document.getElementById("snowApplicationCount").textContent = snowApplications.filter(a => (a.status || "pending") === "pending").length;
+        snowStatus(snowApplications.length + " application(s) loaded.");
+        renderSnowApplications();
+    }, error => { console.error("Snow applications:", error); snowStatus("Cannot load applications: " + error.message); });
+}
+function subscribeSnowRevenue() {
+    if (stopSnowRevenueListener) stopSnowRevenueListener();
+    stopSnowRevenueListener = fs.collection("snow_routes").onSnapshot(snapshot => {
+        const active = snapshot.docs.filter(isRealRecord).map(d => d.data()).filter(r => r.active === true);
+        const total = active.reduce((sum, r) => sum + (Number(r.pricePerVisit) || 0), 0);
+        document.getElementById("snowProjectedRevenue").textContent = snowMoney(total);
+    }, error => { console.error("Route revenue:", error); document.getElementById("snowProjectedRevenue").textContent = "Unavailable"; });
+}
+function renderSnowApplications() {
+    const list = document.getElementById("snowApplicationList");
+    const filter = document.getElementById("snowApplicationFilter").value;
+    list.replaceChildren();
+    const visible = snowApplications.filter(a => filter === "all" || (a.status || "pending") === filter);
+    if (!visible.length) { list.appendChild(snowNode("p", "No applications in this view.")); return; }
+    visible.forEach(a => {
+        const card = snowNode("article", "", "business-record-card");
+        card.appendChild(snowNode("h3", a.name || "Unnamed applicant"));
+        card.appendChild(snowNode("p", [a.address, a.neighborhood, a.phone, a.email].filter(Boolean).join(" • ")));
+        card.appendChild(snowNode("p", "Services: " + [a.driveway ? "Driveway (" + (a.drivewaySize || "?") + "-car)" : null, "Sidewalk + walkway standard package", a.iceMelt ? "Ice melt" : null].filter(Boolean).join(", ")));
+        card.appendChild(snowNode("p", "Frequency: " + (a.frequency || "Not specified") + " | Status: " + (a.status || "pending")));
+        if (a.notes) card.appendChild(snowNode("p", "Notes: " + a.notes));
+        const calculated = estimateSnow(a);
+        const estimate = typeof a.estimatedPrice === "number" && Number.isFinite(a.estimatedPrice) ? a.estimatedPrice : calculated;
+        card.appendChild(snowNode("p", "Internal estimate: " + (estimate === null ? "Manual review" : snowMoney(estimate))));
+        if (["active", "declined"].includes(a.status)) { list.appendChild(card); return; }
+        const label = snowNode("label", "Final price per visit ($), after property review");
+        const price = document.createElement("input");
+        price.type = "number"; price.min = "0"; price.max = "10000"; price.step = "0.01";
+        price.value = a.approvedPrice ?? (estimate ?? "");
+        label.appendChild(price); card.appendChild(label);
+        const eligibleLabel = snowNode("label", " Neighborhood address verified");
+        const eligible = document.createElement("input"); eligible.type = "checkbox";
+        eligible.checked = a.neighborhoodApproved === true;
+        eligibleLabel.prepend(eligible); card.appendChild(eligibleLabel);
+        const agreedLabel = snowNode("label", " Customer agreed to final price and service terms");
+        const agreed = document.createElement("input"); agreed.type = "checkbox";
+        agreedLabel.prepend(agreed); card.appendChild(agreedLabel);
+        const controls = snowNode("div", "", "business-record-actions");
+        const quote = snowNode("button", "Save Reviewed Quote", "btn-secondary"); quote.type = "button";
+        const activate = snowNode("button", "Activate Route", "btn-primary"); activate.type = "button";
+        const decline = snowNode("button", "Decline", "delete-btn"); decline.type = "button";
+        const buttons = [quote, activate, decline];
+        function validPrice() { const n = Number(price.value); if (!price.value || !Number.isFinite(n) || n < 0 || n > 10000) throw new Error("Enter a valid final price."); return Math.round(n * 100) / 100; }
+        async function run(action) { buttons.forEach(b => b.disabled = true); try { await action(); snowStatus("Application updated."); } catch(e) { console.error(e); snowStatus("Action failed: " + e.message); } finally { buttons.forEach(b => b.disabled = false); } }
+        quote.addEventListener("click", () => run(async () => {
+            const amount = validPrice();
+            await fs.collection("snow_applications").doc(a.id).update({ approvedPrice: amount, neighborhoodApproved: eligible.checked, status: "quoted", pricingStatus: "reviewed", reviewedBy: currentUser.uid, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        }));
+        activate.addEventListener("click", () => run(async () => {
+            const amount = validPrice();
+            if (!eligible.checked) throw new Error("Verify the neighborhood address first.");
+            if (!agreed.checked) throw new Error("Confirm customer agreement first.");
+            if (!confirm("Activate this customer at " + snowMoney(amount) + " per visit?")) return;
+            const appRef = fs.collection("snow_applications").doc(a.id);
+            const customerRef = fs.collection("customers").doc("snowapp_" + a.id);
+            const routeRef = fs.collection("snow_routes").doc("snowapp_" + a.id);
+            await fs.runTransaction(async tx => {
+                const [appSnap, customerSnap, routeSnap] = await Promise.all([tx.get(appRef), tx.get(customerRef), tx.get(routeRef)]);
+                if (!appSnap.exists || ["active", "declined"].includes(appSnap.data().status)) throw new Error("Application is no longer eligible.");
+                if (customerSnap.exists || routeSnap.exists) throw new Error("Linked customer or route already exists. Review manually.");
+                const app = appSnap.data();
+                tx.set(customerRef, { name: app.name || "", phone: app.phone || "", email: app.email || "", address: app.address || "", neighborhood: app.neighborhood || "", status: "active", notes: app.notes || "", sourceApplicationId: a.id, createdBy: currentUser.uid, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                tx.set(routeRef, { customerId: customerRef.id, sourceApplicationId: a.id, address: app.address || "", routeOrder: 999, pricePerVisit: amount, driveway: !!app.driveway, drivewaySize: app.drivewaySize || "", sidewalk: true, walkway: true, iceMelt: !!app.iceMelt, active: true, notes: app.notes || "", createdBy: currentUser.uid, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                tx.update(appRef, { status: "active", approvedPrice: amount, neighborhoodApproved: true, pricingStatus: "agreed", customerId: customerRef.id, snowRouteId: routeRef.id, reviewedBy: currentUser.uid, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+            });
+        }));
+        decline.addEventListener("click", () => run(async () => {
+            if (!confirm("Decline this application?")) return;
+            await fs.collection("snow_applications").doc(a.id).update({ status: "declined", reviewedBy: currentUser.uid, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        }));
+        controls.append(quote, activate, decline); card.appendChild(controls); list.appendChild(card);
     });
 }

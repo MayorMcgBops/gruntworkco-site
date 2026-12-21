@@ -238,21 +238,119 @@ function validateApplication(data) {
     return application;
 }
 
+// =============================================
+// GRUNTWORKCO SNOW ROUTE PRICING
+// =============================================
+
+const SNOW_PRICING = {
+    base: 35,
+
+    driveway: {
+        "1": 10,
+        "2": 15,
+        "3": 20,
+        "4": 30,
+        "5": 40
+    },
+
+    iceMelt: 15
+};
+
+function calculateSnowPrice(application) {
+
+    let total = SNOW_PRICING.base;
+
+    const breakdown = {
+        standardPackage: SNOW_PRICING.base,
+        driveway: 0,
+        iceMelt: 0
+    };
+
+    let requiresManualQuote = false;
+
+    // Driveway pricing
+    if (application.driveway) {
+
+        const size = String(application.drivewaySize);
+
+        if (
+            Object.prototype.hasOwnProperty.call(
+                SNOW_PRICING.driveway,
+                size
+            )
+        ) {
+            breakdown.driveway =
+                SNOW_PRICING.driveway[size];
+
+            total += breakdown.driveway;
+
+        } else {
+            requiresManualQuote = true;
+        }
+    }
+
+    // Ice melt pricing
+    if (application.iceMelt) {
+
+        breakdown.iceMelt = SNOW_PRICING.iceMelt;
+
+        total += SNOW_PRICING.iceMelt;
+    }
+
+    return {
+        estimatedPrice: requiresManualQuote ? null : total,
+        breakdown,
+        requiresManualQuote,
+        pricingStatus: "pending_review"
+    };
+}
+
+
 async function saveApplication(application, env) {
     const accessToken = await getGoogleAccessToken(env);
+    const pricing = calculateSnowPrice(application);
 
+    const applicationWithPricing = {
+        ...application,
+
+        estimatedPrice: pricing.estimatedPrice,
+
+        requiresManualQuote: pricing.requiresManualQuote,
+
+        pricingStatus: pricing.pricingStatus,
+
+        pricingBreakdown: JSON.stringify(pricing.breakdown)
+    };
     const fields = {};
 
-    for (const [key, value] of Object.entries(application)) {
-        fields[key] = typeof value === "boolean"
-            ? { booleanValue: value }
-            : { stringValue: value };
+    for (const [key, value] of Object.entries(applicationWithPricing)) {
+
+        if (value === null) {
+            fields[key] = { nullValue: null };
+
+        } else if (typeof value === "boolean") {
+            fields[key] = { booleanValue: value };
+
+        } else if (typeof value === "number") {
+            fields[key] = { integerValue: String(value) };
+
+        } else {
+            fields[key] = { stringValue: String(value) };
+        }
     }
 
     fields.status = {
         stringValue: "pending"
     };
 
+    fields.approvedPrice = {
+        nullValue: null
+    };
+
+    fields.neighborhoodApproved = {
+        booleanValue: false
+    };
+    
     fields.createdAt = {
         timestampValue: new Date().toISOString()
     };
