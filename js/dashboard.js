@@ -143,7 +143,7 @@ async function loadDashboardStats() {
         customers: "customerCount",
         quotes: "quoteCount",
         snow_routes: "snowCount",
-        projects: "projectCount"
+        jobs: "jobCount"
     };
 
     await Promise.all(
@@ -1090,7 +1090,7 @@ function subscribeToJobs() {
                 ...doc.data(),
                 id: doc.id
             }));
-
+            document.getElementById("jobCount").textContent = jobs.length;
             renderJobs();
             showJobMessage(jobs.length + " job(s) found.");
         },
