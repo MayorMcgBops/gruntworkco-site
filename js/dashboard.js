@@ -10,6 +10,40 @@ const firebaseConfig = {
 };
 
 firebase.initializeApp(firebaseConfig);
+const offeredServices = [
+    "Snow Removal",
+    "Yard Cleanup",
+    "Lawn Mowing",
+    "Leaf Removal",
+    "Gutter Cleaning",
+    "General Labor",
+    "Plant Watering",
+    "Other"
+];
+function populateServiceDropdown(selectId, selectedService = null) {
+    const select = document.getElementById(selectId);
+
+    if (!select) return;
+
+    const previousValue = selectedService ?? select.value;
+
+    select.replaceChildren();
+
+    const services = [...offeredServices];
+
+    // Preserve old services on existing records
+    if (previousValue && !services.includes(previousValue)) {
+        services.push(previousValue);
+    }
+
+    services.forEach(service => {
+        select.add(new Option(service, service));
+    });
+
+    if (previousValue) {
+        select.value = previousValue;
+    }
+}
 const auth = firebase.auth();
 const fs = firebase.firestore();
 const rtdb = firebase.database();
@@ -97,7 +131,9 @@ function onStart() {
             showMessage("Unable to load dashboard: " + error.message);
         }
     });
-
+    populateServiceDropdown("leadService");
+    populateServiceDropdown("jobService");
+    populateServiceDropdown("quoteService");
     initializeLeadForm();
     initializeCustomerForm();
     initializeScrollSpy();
@@ -444,7 +480,8 @@ function subscribeToCustomers() {
                 renderCustomers();
                 populateJobCustomers();
                 renderJobs();
-
+                businessManagers.quotes.refreshCustomers();
+                businessManagers.snow_routes.refreshCustomers();
             },
 
             (error) => {
@@ -1280,7 +1317,7 @@ function editJob(id) {
 
     document.getElementById("jobCustomer").value = job.customerId || "";
     document.getElementById("jobTitle").value = job.title || "";
-    document.getElementById("jobService").value = job.service || "Other";
+    populateServiceDropdown("jobService", job.service || "Other");
     document.getElementById("jobDate").value = job.scheduledDate || "";
     document.getElementById("jobStatus").value = job.status || "scheduled";
     document.getElementById("jobPrice").value = job.price ?? 0;
@@ -1437,16 +1474,30 @@ function setupBusinessManager(config) {
 
     function refreshCustomers() {
         const select = $(config.customerSelect);
-        const previous = select.value;
+        const previousValue = select.value;
 
-        select.replaceChildren(new Option("Select customer", ""));
+        select.replaceChildren();
 
-        [...customers]
-            .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
-            .forEach(c => select.add(new Option(c.name || "Unnamed Customer", c.id)));
+        const placeholder = new Option("Select customer", "");
+        select.add(placeholder);
 
-        select.value = previous;
-        if (!select.value) select.value = "";
+        customers
+            .filter(customer => customer.id !== "draft-001")
+            .sort((a, b) =>
+                (a.name || "").localeCompare(b.name || "")
+            )
+            .forEach(customer => {
+                const option = new Option(
+                    customer.name || "Unnamed Customer",
+                    customer.id
+                );
+
+                select.add(option);
+            });
+
+        if (customers.some(c => c.id === previousValue)) {
+            select.value = previousValue;
+        }
     }
 
     function reset() {
@@ -1685,11 +1736,18 @@ function initializeQuoteManager() {
 
         fill: r => {
             $("quoteCustomer").value = r.customerId || "";
-            $("quoteService").value = r.service || "Other";
+
+            // Populate services, including older services
+            populateServiceDropdown(
+                "quoteService",
+                r.service || "Other"
+            );
+
             $("quoteDescription").value = r.description || "";
             $("quoteSubtotal").value = r.subtotal ?? 0;
             $("quoteExtra").value = r.additionalCharges ?? 0;
             $("quoteStatus").value = r.status || "draft";
+
             updateTotal();
         },
 
