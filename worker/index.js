@@ -130,6 +130,13 @@ async function verifyTurnstile(token, env) {
 
     const result = await response.json();
 
+    if (!result.success) {
+        console.error("TURNSTILE ERROR:", {
+            codes: result["error-codes"] || [],
+            hostname: result.hostname || null
+        });
+    }
+
     return result.success === true;
 }
 
