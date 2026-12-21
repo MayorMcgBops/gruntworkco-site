@@ -418,6 +418,20 @@
 
                 </div>
 
+
+                  <section class="profile-section" aria-labelledby="checklistHeading">
+                    <h3 id="checklistHeading">Job Checklist</h3>
+                    <p>Agree on the scope before starting. Photos and customer approval come in later upgrades.</p>
+                    <p id="checklistStatus" class="status-text" role="status" aria-live="polite"></p>
+                    <form id="checklistAddForm">
+                      <label for="checklistTitle">Task name</label>
+                      <input id="checklistTitle" maxlength="120" required placeholder="e.g. Trim boulevard thyme beds">
+                      <label for="checklistDescription">Agreed work / instructions</label>
+                      <textarea id="checklistDescription" maxlength="1000" rows="2" placeholder="Exactly what will be done"></textarea>
+                      <button class="btn-primary" type="submit" id="checklistAddButton">Add Task</button>
+                    </form>
+                    <div id="checklistItems" style="display:grid;gap:12px;margin-top:16px"></div>
+                  </section>
                 <button
                     type="button"
                     id="editProfileJob"

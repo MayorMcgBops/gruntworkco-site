@@ -144,6 +144,7 @@ function onStart() {
     initializeCustomerForm();
     initializeScrollSpy();
     initializeJobForm();
+    initializeJobChecklist();
     initializeQuoteManager();
     initializeSnowManager();
     document.getElementById("snowApplicationFilter").addEventListener("change", renderSnowApplications);
@@ -406,6 +407,7 @@ async function logout() {
         if (stopJobListener) {
             stopJobListener();
         }
+        if (stopChecklistListener) { stopChecklistListener(); stopChecklistListener = null; }
         await auth.signOut();
 
         window.location.replace("./sign-in.html");
@@ -1329,6 +1331,7 @@ function resetJobForm() {
 
 let activeProfileJobId = null;
 let previousJobFocus = null;
+let stopChecklistListener = null;
 
 function setJobProfileText(id, value) {
     document.getElementById(id).textContent =
@@ -1373,9 +1376,11 @@ function openJobProfile(jobId) {
     modal.hidden = false;
 
     modal.querySelector(".modal-content").focus();
+    subscribeJobChecklist(jobId);
 }
 
 function closeJobProfile() {
+    if (stopChecklistListener) { stopChecklistListener(); stopChecklistListener = null; }
 
     activeProfileJobId = null;
 
@@ -2047,4 +2052,106 @@ function renderSnowApplications() {
         }));
         controls.append(quote, activate, decline); card.appendChild(controls); list.appendChild(card);
     });
+}
+
+// ============================================================
+// JOB CHECKLIST V1: text tasks, notes, and progress only
+// ============================================================
+function checklistMessage(text) {
+    document.getElementById("checklistStatus").textContent = text;
+}
+function initializeJobChecklist() {
+    const form = document.getElementById("checklistAddForm");
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const jobId = activeProfileJobId;
+        if (!jobId || !currentUser || !currentEmployee) return;
+        const title = document.getElementById("checklistTitle").value.trim();
+        const description = document.getElementById("checklistDescription").value.trim();
+        if (!title || title.length > 120 || description.length > 1000) return;
+        const button = document.getElementById("checklistAddButton");
+        button.disabled = true;
+        try {
+            await fs.collection("jobs").doc(jobId).collection("checklist").add({
+                title, description, status: "todo", notes: "",
+                createdBy: currentUser.uid,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            form.reset();
+            checklistMessage("Task added.");
+        } catch (error) {
+            checklistMessage("Could not add task: " + error.message);
+        } finally { button.disabled = false; }
+    });
+}
+function subscribeJobChecklist(jobId) {
+    if (stopChecklistListener) stopChecklistListener();
+    const list = document.getElementById("checklistItems");
+    list.replaceChildren();
+    document.getElementById("checklistAddForm").reset();
+    checklistMessage("Loading checklist...");
+    stopChecklistListener = fs.collection("jobs").doc(jobId).collection("checklist")
+        .orderBy("createdAt", "asc").onSnapshot(snapshot => {
+            if (activeProfileJobId !== jobId) return;
+            list.replaceChildren();
+            checklistMessage(snapshot.size + " task(s) in this job.");
+            if (snapshot.empty) {
+                const empty = document.createElement("p");
+                empty.textContent = "No tasks yet. Add the agreed work above.";
+                list.appendChild(empty);
+            }
+            snapshot.forEach(doc => {
+                const task = doc.data();
+                const card = document.createElement("article");
+                card.className = "business-record-card";
+                card.style.padding = "12px";
+                const title = document.createElement("strong");
+                title.textContent = task.title || "Untitled task";
+                const description = document.createElement("p");
+                description.textContent = task.description || "No instructions.";
+                const statusLabel = document.createElement("label");
+                statusLabel.textContent = "Status";
+                const status = document.createElement("select");
+                [["todo", "To do"], ["in-progress", "In progress"], ["blocked", "Blocked"], ["completed", "Completed"]]
+                    .forEach(([value, label]) => status.add(new Option(label, value)));
+                status.value = ["todo", "in-progress", "blocked", "completed"].includes(task.status) ? task.status : "todo";
+                statusLabel.appendChild(status);
+                const notesLabel = document.createElement("label");
+                notesLabel.textContent = "Work notes / reason blocked";
+                const notes = document.createElement("textarea");
+                notes.rows = 2;
+                notes.maxLength = 1000;
+                notes.value = task.notes || "";
+                notesLabel.appendChild(notes);
+                const save = document.createElement("button");
+                save.type = "button";
+                save.className = "btn-secondary";
+                save.textContent = "Save Progress";
+                save.addEventListener("click", async () => {
+                    if (activeProfileJobId !== jobId) return;
+                    const value = status.value;
+                    const note = notes.value.trim();
+                    if (value === "blocked" && !note) {
+                        checklistMessage("Add a note explaining why this task is blocked.");
+                        return;
+                    }
+                    save.disabled = true;
+                    try {
+                        const update = {
+                            status: value, notes: note,
+                            updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                            updatedBy: currentUser.uid,
+                            completedAt: value === "completed" ? firebase.firestore.FieldValue.serverTimestamp() : null,
+                            completedBy: value === "completed" ? currentUser.uid : null
+                        };
+                        await fs.collection("jobs").doc(jobId).collection("checklist").doc(doc.id).update(update);
+                        checklistMessage("Progress saved.");
+                    } catch (error) { checklistMessage("Save failed: " + error.message); }
+                    finally { save.disabled = false; }
+                });
+                card.append(title, description, statusLabel, notesLabel, save);
+                list.appendChild(card);
+            });
+        }, error => { if (activeProfileJobId === jobId) checklistMessage("Cannot load checklist: " + error.message); });
 }
