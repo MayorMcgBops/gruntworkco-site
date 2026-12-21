@@ -504,36 +504,135 @@ if (drivewayCheckbox) drivewayCheckbox.addEventListener(
 updateDrivewaySizeVisibility();
 // Public snow application: validates locally. A secure submission backend is still required.
 function initializeSnowApplication() {
+
     const form = document.getElementById("snowApplicationForm");
-    if (!form) return;
     const message = document.getElementById("snowApplicationMessage");
-    form.addEventListener("submit", event => {
+    const button = document.getElementById("submitSnowApplication");
+
+    if (!form || !message || !button) {
+        console.error("Snow application elements missing.");
+        return;
+    }
+
+    form.addEventListener("submit", async (event) => {
+
         event.preventDefault();
+
         if (!form.reportValidity()) return;
+
+        // Collect customer information
         const application = {
+
             name: document.getElementById("snowName").value.trim(),
+
             email: document.getElementById("snowEmail").value.trim(),
+
             phone: document.getElementById("snowPhone").value.trim(),
+
             address: document.getElementById("snowPropertyAddress").value.trim(),
+
             neighborhood: document.getElementById("snowNeighborhood").value.trim(),
+
             driveway: document.getElementById("applyDriveway").checked,
-            drivewaySize: document.getElementById("applyDriveway").checked ? document.getElementById("snowDrivewaySize").value : "",
+
+            drivewaySize: document.getElementById("applyDriveway").checked
+                ? document.getElementById("snowDrivewaySize").value
+                : "",
+
             sidewalk: document.getElementById("applySidewalk").checked,
+
             walkway: document.getElementById("applyWalkway").checked,
+
             iceMelt: document.getElementById("applyIceMelt").checked,
+
             frequency: document.getElementById("snowFrequency").value,
+
             notes: document.getElementById("snowApplicationNotes").value.trim()
+
         };
-        if (!application.driveway && !application.sidewalk && !application.walkway && !application.iceMelt) {
-            message.textContent = "Please select at least one snow service.";
+
+        // Make sure at least one service is selected
+        if (
+            !application.driveway &&
+            !application.sidewalk &&
+            !application.walkway &&
+            !application.iceMelt
+        ) {
+            message.textContent = "Please select at least one service.";
             return;
         }
-        if (!application.name || !application.email || !application.phone || !application.address) {
-            message.textContent = "Please complete all required contact fields.";
+
+        // Get Cloudflare Turnstile verification token
+        const token = form.querySelector(
+            '[name="cf-turnstile-response"]'
+        )?.value;
+
+        if (!token) {
+            message.textContent = "Please complete the security verification.";
             return;
         }
-        // The backend will receive application once securely connected.
-        message.textContent = "Your form is complete, but online submission is not connected yet. Please call or text GruntWorkCo to apply.";
+
+        application.turnstileToken = token;
+
+        button.disabled = true;
+        button.textContent = "Submitting...";
+        message.textContent = "";
+
+        try {
+
+            console.log("Sending snow application to Cloudflare...");
+
+            const response = await fetch("/api/snow-application", {
+
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify(application)
+
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.error ||
+                    result.message ||
+                    "Application submission failed."
+                );
+            }
+
+            // Success
+            message.textContent =
+                "Application received! GruntWorkCo will contact you after reviewing it.";
+
+            form.reset();
+
+            if (window.turnstile) {
+                window.turnstile.reset();
+            }
+
+        } catch (error) {
+
+            console.error("Snow application error:", error);
+
+            message.textContent =
+                "Unable to submit: " + error.message;
+
+            if (window.turnstile) {
+                window.turnstile.reset();
+            }
+
+        } finally {
+
+            button.disabled = false;
+            button.textContent = "Apply for Snow Removal";
+
+        }
+
     });
+
 }
 document.addEventListener("DOMContentLoaded", initializeSnowApplication);
