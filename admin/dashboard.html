@@ -35,6 +35,8 @@
                 <a href="#leads">Leads</a>
                 <a href="#customers">Customers</a>
                 <a href="#jobs">Jobs</a>
+                <a href="#quotes">Quotes</a>
+                <a href="#snowRoutes">Snow Routes</a>
             </nav>
 
             <div class="sidebar-bottom">
@@ -531,6 +533,155 @@
             </div>
 
         </div>
+        </section>
+        <section id="quotes" class="section">
+            <div class="section-heading">
+                <div>
+                    <h2>Quote Manager</h2>
+                    <p>Create estimates and turn accepted quotes into jobs.</p>
+                </div>
+            </div>
+
+            <div class="manager-grid">
+                <div class="panel">
+                    <h3 id="quoteFormTitle">Create Quote</h3>
+
+                    <form id="quoteForm">
+                        <label for="quoteCustomer">Customer *</label>
+                        <select id="quoteCustomer" required>
+                            <option value="">Select customer</option>
+                        </select>
+
+                        <label for="quoteService">Service *</label>
+                        <select id="quoteService" required>
+                            <option>Snow Removal</option>
+                            <option>Yard Cleanup</option>
+                            <option>Lawn Care</option>
+                            <option>General Labor</option>
+                            <option>Other</option>
+                        </select>
+
+                        <label for="quoteDescription">Description</label>
+                        <textarea id="quoteDescription" rows="3" maxlength="2000"></textarea>
+
+                        <label for="quoteSubtotal">Subtotal ($)</label>
+                        <input id="quoteSubtotal" type="number" min="0" step="0.01" value="0" required>
+
+                        <label for="quoteExtra">Additional Charges ($)</label>
+                        <input id="quoteExtra" type="number" min="0" step="0.01" value="0" required>
+
+                        <p class="calculated-total">
+                            Total: <strong id="quoteTotal">$0.00</strong>
+                        </p>
+
+                        <label for="quoteStatus">Status</label>
+                        <select id="quoteStatus">
+                            <option value="draft">Draft</option>
+                            <option value="sent">Sent</option>
+                            <option value="accepted">Accepted</option>
+                            <option value="declined">Declined</option>
+                        </select>
+
+                        <button id="saveQuoteBtn" class="btn-primary" type="submit">
+                            Save Quote
+                        </button>
+
+                        <button id="cancelQuoteEdit" class="btn-secondary" type="button" hidden>
+                            Cancel Editing
+                        </button>
+                    </form>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-heading">
+                        <h3>Quotes</h3>
+                        <input id="quoteSearch" type="search" placeholder="Search quotes..." aria-label="Search quotes">
+                    </div>
+
+                    <label for="quoteFilter">Filter by status</label>
+                    <select id="quoteFilter">
+                        <option value="all">All Quotes</option>
+                        <option value="draft">Draft</option>
+                        <option value="sent">Sent</option>
+                        <option value="accepted">Accepted</option>
+                        <option value="declined">Declined</option>
+                    </select>
+
+                    <p id="quoteMessage" class="status-text" role="status" aria-live="polite">
+                        Loading quotes...
+                    </p>
+
+                    <div id="quoteList"></div>
+                </div>
+            </div>
+        </section>
+        <section id="snowRoutes" class="section">
+            <div class="section-heading">
+                <div>
+                    <h2>Snow Route Manager</h2>
+                    <p>Organize your winter customers and service stops.</p>
+                </div>
+            </div>
+
+            <div class="manager-grid">
+                <div class="panel">
+                    <h3 id="snowFormTitle">Add Snow Route Stop</h3>
+
+                    <form id="snowForm">
+                        <label for="snowCustomer">Customer *</label>
+                        <select id="snowCustomer" required>
+                            <option value="">Select customer</option>
+                        </select>
+
+                        <label for="snowAddress">Service Address *</label>
+                        <input id="snowAddress" type="text" maxlength="255" required>
+
+                        <label for="snowOrder">Route Order</label>
+                        <input id="snowOrder" type="number" min="1" step="1" value="1" required>
+
+                        <fieldset class="service-options">
+                            <legend>Services</legend>
+                            <label><input id="snowDriveway" type="checkbox"> Driveway</label>
+                            <label><input id="snowSidewalk" type="checkbox"> Sidewalk</label>
+                            <label><input id="snowWalkway" type="checkbox"> Walkway</label>
+                            <label><input id="snowIceMelt" type="checkbox"> Ice Melt</label>
+                        </fieldset>
+
+                        <label for="snowPrice">Price Per Visit ($)</label>
+                        <input id="snowPrice" type="number" min="0" step="0.01" value="0" required>
+
+                        <label for="snowActive">Route Status</label>
+                        <select id="snowActive">
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                        </select>
+
+                        <label for="snowNotes">Notes</label>
+                        <textarea id="snowNotes" rows="3" maxlength="2000"></textarea>
+
+                        <button id="saveSnowBtn" type="submit" class="btn-primary">
+                            Save Stop
+                        </button>
+
+                        <button id="cancelSnowEdit" type="button" class="btn-secondary" hidden>
+                            Cancel Editing
+                        </button>
+                    </form>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-heading">
+                        <h3>Route Stops</h3>
+                        <input id="snowSearch" type="search" placeholder="Search stops..." aria-label="Search snow stops">
+                    </div>
+
+                    <p id="snowMessage" class="status-text" role="status" aria-live="polite">
+                        Loading route...
+                    </p>
+
+                    <div id="snowList"></div>
+                </div>
+            </div>
         </section>
         </main>
     </div>

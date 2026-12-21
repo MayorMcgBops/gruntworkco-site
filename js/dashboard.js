@@ -89,6 +89,8 @@ function onStart() {
             subscribeToLeads();
             subscribeToCustomers();
             subscribeToJobs();
+            businessManagers.quotes.start();
+            businessManagers.snow_routes.start();
 
         } catch (error) {
             console.error("Dashboard initialization error:", error);
@@ -100,6 +102,8 @@ function onStart() {
     initializeCustomerForm();
     initializeScrollSpy();
     initializeJobForm();
+    initializeQuoteManager();
+    initializeSnowManager();
 
     document.getElementById("customerSearch")
     .addEventListener("input", renderCustomers);
@@ -869,7 +873,9 @@ function initializeScrollSpy() {
         { id: "businessStats", nav: "#businessStats" },
         { id: "leads", nav: "#leads" },
         { id: "customers", nav: "#customers" },
-        { id: "jobs", nav: "#jobs" }
+        { id: "jobs", nav: "#jobs" },
+        { id: "quotes", nav: "#quotes" },
+        { id: "snowRoutes", nav: "#snowRoutes" }
     ];
 
     function updateActiveSection() {
@@ -1401,3 +1407,509 @@ document.getElementById("editProfileJob")
         }
 
     });
+// ============================================================
+// GRUNTWORKCO QUOTES + SNOW ROUTES
+// ============================================================
+
+const businessManagers = {};
+
+function setupBusinessManager(config) {
+    const $ = id => document.getElementById(id);
+    const collection = fs.collection(config.collection);
+
+    let records = [];
+    let editingId = null;
+    let unsubscribe = null;
+
+    const form = $(config.form);
+    const saveButton = $(config.saveButton);
+    const cancelButton = $(config.cancelButton);
+    const message = $(config.message);
+    const list = $(config.list);
+
+    function notify(text) {
+        message.textContent = text;
+    }
+
+    function customerName(id) {
+        return customers.find(c => c.id === id)?.name || "Unknown Customer";
+    }
+
+    function refreshCustomers() {
+        const select = $(config.customerSelect);
+        const previous = select.value;
+
+        select.replaceChildren(new Option("Select customer", ""));
+
+        [...customers]
+            .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
+            .forEach(c => select.add(new Option(c.name || "Unnamed Customer", c.id)));
+
+        select.value = previous;
+        if (!select.value) select.value = "";
+    }
+
+    function reset() {
+        editingId = null;
+        form.reset();
+        $(config.title).textContent = config.newTitle;
+        saveButton.textContent = config.saveText;
+        cancelButton.hidden = true;
+        config.afterReset?.();
+    }
+
+    function edit(id) {
+        const record = records.find(r => r.id === id);
+        if (!record) return;
+
+        editingId = id;
+        config.fill(record);
+
+        $(config.title).textContent = config.editTitle;
+        saveButton.textContent = "Update";
+        cancelButton.hidden = false;
+
+        form.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function render() {
+        const search = $(config.search).value.trim().toLowerCase();
+        const filter = config.filter ? $(config.filter).value : "all";
+
+        list.replaceChildren();
+
+        const visible = records
+            .filter(r => filter === "all" || r.status === filter)
+            .filter(r => {
+                const haystack = [
+                    customerName(r.customerId),
+                    ...config.searchFields(r)
+                ].join(" ").toLowerCase();
+
+                return haystack.includes(search);
+            })
+            .sort(config.sort);
+
+        if (!visible.length) {
+            const empty = document.createElement("p");
+            empty.className = "empty-message";
+            empty.textContent = "No matching records.";
+            list.appendChild(empty);
+            return;
+        }
+
+        visible.forEach(record => {
+            const card = document.createElement("article");
+            card.className = "business-record-card";
+
+            const title = document.createElement("h4");
+            title.textContent = config.cardTitle(record);
+
+            const details = document.createElement("p");
+            details.textContent = config.cardDetails(record, customerName);
+
+            const buttons = document.createElement("div");
+            buttons.className = "business-record-actions";
+
+            const editButton = document.createElement("button");
+            editButton.type = "button";
+            editButton.className = "btn-secondary";
+            editButton.textContent = "Edit";
+            editButton.addEventListener("click", () => edit(record.id));
+
+            buttons.append(editButton);
+
+            if (config.extraAction) {
+                const extra = config.extraAction(record, notify);
+                if (extra) buttons.append(extra);
+            }
+
+            card.append(title, details, buttons);
+            list.appendChild(card);
+        });
+    }
+
+    function start() {
+        if (unsubscribe) unsubscribe();
+
+        unsubscribe = collection.onSnapshot(
+            snapshot => {
+                records = snapshot.docs
+                    .filter(doc => doc.id !== "draft-001")
+                    .map(doc => ({ ...doc.data(), id: doc.id }));
+
+                if (config.counter && $(config.counter)) {
+                    $(config.counter).textContent = records.length;
+                }
+
+                notify(records.length + " record(s) found.");
+                render();
+            },
+            error => {
+                console.error(config.collection, error);
+                notify("Load failed: " + error.message);
+            }
+        );
+    }
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+
+        if (!currentUser || !currentEmployee) {
+            notify("You must be signed in.");
+            return;
+        }
+
+        let data;
+
+        try {
+            data = config.collect();
+        } catch (error) {
+            notify(error.message);
+            return;
+        }
+
+        saveButton.disabled = true;
+
+        try {
+            const timestamp = firebase.firestore.FieldValue.serverTimestamp();
+
+            if (editingId) {
+                await collection.doc(editingId).update({
+                    ...data,
+                    updatedAt: timestamp
+                });
+                notify("Updated successfully.");
+            } else {
+                await collection.add({
+                    ...data,
+                    createdBy: currentUser.uid,
+                    createdAt: timestamp,
+                    updatedAt: timestamp
+                });
+                notify("Created successfully.");
+            }
+
+            reset();
+        } catch (error) {
+            console.error(error);
+            notify("Save failed: " + error.message);
+        } finally {
+            saveButton.disabled = false;
+            saveButton.textContent = editingId ? "Update" : config.saveText;
+        }
+    });
+
+    cancelButton.addEventListener("click", reset);
+    $(config.search).addEventListener("input", render);
+
+    if (config.filter) {
+        $(config.filter).addEventListener("change", render);
+    }
+
+    businessManagers[config.collection] = {
+        start,
+        stop: () => {
+            if (unsubscribe) unsubscribe();
+            unsubscribe = null;
+        },
+        refreshCustomers: () => {
+            refreshCustomers();
+            render();
+        }
+    };
+
+    refreshCustomers();
+}
+
+
+// ============================================================
+// QUOTE MANAGER
+// ============================================================
+
+function initializeQuoteManager() {
+    const $ = id => document.getElementById(id);
+
+    const money = value => {
+        const n = Number(value);
+        if (!Number.isFinite(n) || n < 0) {
+            throw new Error("Enter a valid nonnegative amount.");
+        }
+        return Math.round(n * 100) / 100;
+    };
+
+    function updateTotal() {
+        const subtotal = Number($("quoteSubtotal").value) || 0;
+        const extra = Number($("quoteExtra").value) || 0;
+
+        $("quoteTotal").textContent =
+            "$" + (subtotal + extra).toFixed(2);
+    }
+
+    $("quoteSubtotal").addEventListener("input", updateTotal);
+    $("quoteExtra").addEventListener("input", updateTotal);
+
+    setupBusinessManager({
+        collection: "quotes",
+        form: "quoteForm",
+        customerSelect: "quoteCustomer",
+        saveButton: "saveQuoteBtn",
+        cancelButton: "cancelQuoteEdit",
+        message: "quoteMessage",
+        list: "quoteList",
+        title: "quoteFormTitle",
+        newTitle: "Create Quote",
+        editTitle: "Edit Quote",
+        saveText: "Save Quote",
+        search: "quoteSearch",
+        filter: "quoteFilter",
+        counter: "quoteCount",
+
+        collect: () => {
+            const customerId = $("quoteCustomer").value;
+            if (!customerId) throw new Error("Select a customer.");
+
+            const subtotal = money($("quoteSubtotal").value);
+            const extra = money($("quoteExtra").value);
+
+            return {
+                customerId,
+                service: $("quoteService").value,
+                description: $("quoteDescription").value.trim(),
+                subtotal,
+                additionalCharges: extra,
+                total: money(subtotal + extra),
+                status: $("quoteStatus").value
+            };
+        },
+
+        fill: r => {
+            $("quoteCustomer").value = r.customerId || "";
+            $("quoteService").value = r.service || "Other";
+            $("quoteDescription").value = r.description || "";
+            $("quoteSubtotal").value = r.subtotal ?? 0;
+            $("quoteExtra").value = r.additionalCharges ?? 0;
+            $("quoteStatus").value = r.status || "draft";
+            updateTotal();
+        },
+
+        afterReset: updateTotal,
+
+        searchFields: r => [r.service, r.description, r.status],
+
+        cardTitle: r => r.service || "Quote",
+
+        cardDetails: (r, customerName) =>
+            customerName(r.customerId) + " • $" +
+            Number(r.total || 0).toFixed(2) +
+            " • " + (r.status || "draft"),
+
+        sort: (a, b) => {
+            const priority = { draft: 0, sent: 1, accepted: 2, declined: 3 };
+            return (priority[a.status] ?? 4) - (priority[b.status] ?? 4);
+        },
+
+        extraAction: (r, notify) => {
+            if (r.status !== "accepted" || r.convertedJobId) return null;
+
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "btn-primary";
+            button.textContent = "Create Job";
+
+            button.addEventListener("click", async () => {
+                if (!confirm("Create a job from this accepted quote?")) return;
+
+                button.disabled = true;
+
+                try {
+                    // Deterministic ID prevents duplicate jobs on retries.
+                    const jobId = "quote_" + r.id;
+                    const jobRef = fs.collection("jobs").doc(jobId);
+                    const quoteRef = fs.collection("quotes").doc(r.id);
+
+                    await fs.runTransaction(async transaction => {
+                        const quoteSnap = await transaction.get(quoteRef);
+                        const jobSnap = await transaction.get(jobRef);
+
+                        if (!quoteSnap.exists) throw new Error("Quote no longer exists.");
+
+                        const quote = quoteSnap.data();
+
+                        if (quote.status !== "accepted") {
+                            throw new Error("Quote must be accepted first.");
+                        }
+
+                        if (quote.convertedJobId || jobSnap.exists) {
+                            throw new Error("This quote was already converted.");
+                        }
+
+                        transaction.set(jobRef, {
+                            customerId: quote.customerId,
+                            title: quote.service + " Job",
+                            service: quote.service,
+                            notes: quote.description || "",
+                            scheduledDate: "",
+                            status: "scheduled",
+                            price: quote.total,
+                            paymentStatus: "unpaid",
+                            quoteId: r.id,
+                            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+
+                        transaction.update(quoteRef, {
+                            convertedJobId: jobId,
+                            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                    });
+
+                    notify("Job created from quote.");
+                } catch (error) {
+                    notify("Conversion failed: " + error.message);
+                } finally {
+                    button.disabled = false;
+                }
+            });
+
+            return button;
+        }
+    });
+}
+
+
+// ============================================================
+// SNOW ROUTE MANAGER
+// ============================================================
+
+function initializeSnowManager() {
+    const $ = id => document.getElementById(id);
+    const today = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Denver",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+    }).format(new Date());
+    setupBusinessManager({
+        collection: "snow_routes",
+        form: "snowForm",
+        customerSelect: "snowCustomer",
+        saveButton: "saveSnowBtn",
+        cancelButton: "cancelSnowEdit",
+        message: "snowMessage",
+        list: "snowList",
+        title: "snowFormTitle",
+        newTitle: "Add Snow Route Stop",
+        editTitle: "Edit Snow Route Stop",
+        saveText: "Save Stop",
+        search: "snowSearch",
+        counter: "snowCount",
+
+        collect: () => {
+            const customerId = $("snowCustomer").value;
+            const address = $("snowAddress").value.trim();
+            const routeOrder = Number($("snowOrder").value);
+            const price = Number($("snowPrice").value);
+
+            if (!customerId || !address) {
+                throw new Error("Select a customer and enter an address.");
+            }
+
+            if (!Number.isSafeInteger(routeOrder) || routeOrder < 1) {
+                throw new Error("Route order must be a positive whole number.");
+            }
+
+            if (!Number.isFinite(price) || price < 0) {
+                throw new Error("Enter a valid price.");
+            }
+
+            return {
+                customerId,
+                address,
+                routeOrder,
+                pricePerVisit: Math.round(price * 100) / 100,
+                driveway: $("snowDriveway").checked,
+                sidewalk: $("snowSidewalk").checked,
+                walkway: $("snowWalkway").checked,
+                iceMelt: $("snowIceMelt").checked,
+                active: $("snowActive").value === "active",
+                notes: $("snowNotes").value.trim()
+            };
+        },
+
+        fill: r => {
+            $("snowCustomer").value = r.customerId || "";
+            $("snowAddress").value = r.address || "";
+            $("snowOrder").value = r.routeOrder ?? 1;
+            $("snowPrice").value = r.pricePerVisit ?? 0;
+            $("snowDriveway").checked = !!r.driveway;
+            $("snowSidewalk").checked = !!r.sidewalk;
+            $("snowWalkway").checked = !!r.walkway;
+            $("snowIceMelt").checked = !!r.iceMelt;
+            $("snowActive").value = r.active ? "active" : "inactive";
+            $("snowNotes").value = r.notes || "";
+        },
+
+        searchFields: r => [r.address, r.notes],
+
+        cardTitle: r => "Stop #" + (r.routeOrder ?? "?"),
+
+        cardDetails: (r, customerName) =>
+            customerName(r.customerId) + " • " +
+            (r.address || "No address") + " • $" +
+            Number(r.pricePerVisit || 0).toFixed(2) +
+            " • " + (r.active ? "Active" : "Inactive"),
+
+        sort: (a, b) =>
+            Number(b.active) - Number(a.active) ||
+            Number(a.routeOrder || 9999) - Number(b.routeOrder || 9999),
+
+        extraAction: (r, notify) => {
+            if (!r.active) return null;
+
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "btn-primary";
+            button.textContent = "Record Visit";
+
+            button.addEventListener("click", async () => {
+                if (!confirm("Record a completed snow removal visit?")) return;
+
+                button.disabled = true;
+
+                try {
+                    await fs.collection("jobs").add({
+                        customerId: r.customerId,
+                        snowRouteId: r.id,
+                        title: "Snow Removal Visit",
+                        service: "Snow Removal",
+                        scheduledDate: today,
+                        status: "completed",
+                        price: r.pricePerVisit || 0,
+                        paymentStatus: "unpaid",
+                        notes: r.notes || "",
+                        createdBy: currentUser.uid,
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+
+                    notify("Snow visit recorded as a completed job.");
+                } catch (error) {
+                    notify("Could not record visit: " + error.message);
+                } finally {
+                    button.disabled = false;
+                }
+            });
+
+            return button;
+        }
+    });
+
+    $("snowCustomer").addEventListener("change", () => {
+        const customer = customers.find(
+            c => c.id === $("snowCustomer").value
+        );
+
+        if (customer && !$("snowAddress").value.trim()) {
+            $("snowAddress").value = customer.address || "";
+        }
+    });
+}
