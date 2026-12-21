@@ -1003,7 +1003,9 @@ function subscribeToJobs() {
 
     stopJobListener = fs.collection("jobs").onSnapshot(
         snapshot => {
-            jobs = snapshot.docs.map(doc => ({
+            jobs = snapshot.docs
+            .filter(doc => doc.id !== "draft-001")
+            .map(doc => ({
                 ...doc.data(),
                 id: doc.id
             }));
