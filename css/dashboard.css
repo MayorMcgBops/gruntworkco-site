@@ -847,16 +847,17 @@ input:focus, select:focus, textarea:focus {
 /* OVERVIEW / WELCOME SECTION */
 
 .overview-section {
-    min-height: 320px;
-    padding-top: 20px;
-    padding-bottom: 100px;
+    padding: 20px 0 30px;
+    min-height: auto;
 }
 
-/* Make the welcome header feel more spacious */
 .overview-section .topbar {
     margin-bottom: 0;
 }
 
+#businessStats {
+    margin-top: 0;
+}
 /* Smooth scrolling */
 html {
     scroll-behavior: smooth;
@@ -867,6 +868,3 @@ html {
     scroll-margin-top: 30px;
 }
 
-#businessStats {
-    margin-top: 30px;
-}
