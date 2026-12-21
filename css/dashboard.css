@@ -806,3 +806,27 @@ input:focus, select:focus, textarea:focus {
         padding: 18px;
     }
 }
+
+/* CLICKABLE JOB CARDS */
+
+.job-card {
+    cursor: pointer;
+}
+
+.job-card:hover {
+    border-color: #2c8f48;
+    box-shadow: 0 8px 25px rgba(22, 59, 39, 0.12);
+}
+
+.job-card:focus-visible {
+    outline: 3px solid #2c8f48;
+    outline-offset: 3px;
+}
+
+#profileJobNotes {
+    white-space: pre-wrap;
+}
+
+#editProfileJob {
+    margin-top: 10px;
+}

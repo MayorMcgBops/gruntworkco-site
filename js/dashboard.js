@@ -216,7 +216,36 @@ function renderLeads() {
     visibleLeads.forEach(lead => {
         const card = document.createElement("article");
         card.className = "lead-card";
+        card.tabIndex = 0;
 
+        card.setAttribute("role", "button");
+
+        card.setAttribute(
+            "aria-label",
+            "View job: " + (job.title || "Untitled Job")
+        );
+
+        card.addEventListener("click", event => {
+
+            if (event.target.closest("button")) return;
+
+            openJobProfile(job.id);
+
+        });
+
+        card.addEventListener("keydown", event => {
+
+            if (event.target !== card) return;
+
+            if (event.key === "Enter" || event.key === " ") {
+
+                event.preventDefault();
+
+                openJobProfile(job.id);
+
+            }
+
+        });
         const title = document.createElement("h4");
         title.textContent = lead.name || "Unnamed Lead";
 
@@ -1187,3 +1216,105 @@ function resetJobForm() {
     document.getElementById("saveJobBtn").textContent = "Save Job";
     document.getElementById("cancelJobEdit").hidden = true;
 }
+
+// =====================================================
+// JOB PROFILE MODAL
+// =====================================================
+
+let activeProfileJobId = null;
+let previousJobFocus = null;
+
+function setJobProfileText(id, value) {
+    document.getElementById(id).textContent =
+        value === null || value === undefined || value === ""
+            ? "Not provided"
+            : String(value);
+}
+
+function openJobProfile(jobId) {
+
+    const job = jobs.find(job => job.id === jobId);
+
+    if (!job) return;
+
+    activeProfileJobId = jobId;
+    previousJobFocus = document.activeElement;
+
+    const customer = customers.find(
+        customer => customer.id === job.customerId
+    );
+
+    setJobProfileText("profileJobTitle", job.title);
+    setJobProfileText("profileJobStatus", job.status);
+    setJobProfileText("profileJobCustomer", customer?.name);
+    setJobProfileText("profileJobService", job.service);
+    setJobProfileText("profileJobDate", job.scheduledDate);
+
+    const price = Number(job.price);
+
+    setJobProfileText(
+        "profileJobPrice",
+        Number.isFinite(price)
+            ? "$" + price.toFixed(2)
+            : "Not provided"
+    );
+
+    setJobProfileText("profileJobPayment", job.paymentStatus);
+    setJobProfileText("profileJobNotes", job.notes || "No notes available.");
+
+    const modal = document.getElementById("jobProfileModal");
+
+    modal.hidden = false;
+
+    modal.querySelector(".modal-content").focus();
+}
+
+function closeJobProfile() {
+
+    activeProfileJobId = null;
+
+    document.getElementById("jobProfileModal").hidden = true;
+
+    if (previousJobFocus?.isConnected) {
+        previousJobFocus.focus();
+    }
+}
+
+// Close button
+document.getElementById("closeJobProfile")
+    .addEventListener("click", closeJobProfile);
+
+// Click outside modal
+document.getElementById("jobProfileModal")
+    .addEventListener("click", event => {
+
+        if (event.target.id === "jobProfileModal") {
+            closeJobProfile();
+        }
+
+    });
+
+// Escape key
+document.addEventListener("keydown", event => {
+
+    if (event.key === "Escape" &&
+        !document.getElementById("jobProfileModal").hidden) {
+
+        closeJobProfile();
+    }
+
+});
+
+// Edit job from modal
+document.getElementById("editProfileJob")
+    .addEventListener("click", () => {
+
+        const jobId = activeProfileJobId;
+
+        closeJobProfile();
+
+        if (jobId) {
+            editJob(jobId);
+        }
+
+    });
