@@ -830,3 +830,16 @@ input:focus, select:focus, textarea:focus {
 #editProfileJob {
     margin-top: 10px;
 }
+
+.job-card {
+    cursor: pointer;
+}
+
+.job-card:hover {
+    border-color: #2c8f48;
+}
+
+.job-card:focus-visible {
+    outline: 3px solid #2c8f48;
+    outline-offset: 3px;
+}

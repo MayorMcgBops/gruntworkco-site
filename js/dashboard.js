@@ -1090,7 +1090,37 @@ function renderJobs() {
 
         const card = document.createElement("article");
         card.className = "job-card";
+        // Make the entire job card clickable
+        card.tabIndex = 0;
 
+        card.setAttribute("role", "button");
+
+        card.setAttribute(
+            "aria-label",
+            "View job details: " + (job.title || "Untitled Job")
+        );
+
+        card.addEventListener("click", (event) => {
+
+            // Don't open the popup when clicking Edit
+            if (event.target.closest("button")) {
+                return;
+            }
+
+            openJobProfile(job.id);
+
+        });
+
+        card.addEventListener("keydown", (event) => {
+
+            if (event.target !== card) return;
+
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                openJobProfile(job.id);
+            }
+
+        });
         const title = document.createElement("h4");
         title.textContent = job.title || "Untitled Job";
 
