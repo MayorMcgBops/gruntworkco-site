@@ -2165,22 +2165,34 @@ function subscribeJobChecklist(jobId) {
                 function createPhotoPicker(labelText) {
 
                     const wrapper = document.createElement("div");
-                    wrapper.className = "photo-picker";
+                    wrapper.className = "photo-picker photo-picker-upgraded";
 
-                    const label = document.createElement("label");
-                    label.textContent = labelText;
+                    const heading = document.createElement("strong");
+                    heading.textContent = labelText;
 
                     const input = document.createElement("input");
                     input.type = "file";
                     input.accept = "image/*";
-                    input.setAttribute(
-                        "aria-label",
-                        "Choose " + labelText.toLowerCase()
-                    );
+                    input.className = "photo-file-input";
+                    input.setAttribute("aria-label", "Choose " + labelText);
+
+                    const chooseButton = document.createElement("button");
+                    chooseButton.type = "button";
+                    chooseButton.className = "btn-secondary photo-select-btn";
+                    chooseButton.textContent = "🖼️ Choose " + labelText;
+
+                    const indicator = document.createElement("p");
+                    indicator.className = "photo-selected-indicator";
+                    indicator.textContent = "No photo selected";
 
                     const preview = document.createElement("img");
                     preview.hidden = true;
                     preview.alt = labelText + " preview";
+                    preview.className = "photo-preview";
+
+                    chooseButton.addEventListener("click", () => {
+                        input.click();
+                    });
 
                     let previewURL = null;
 
@@ -2211,12 +2223,21 @@ function subscribeJobChecklist(jobId) {
                         preview.src = previewURL;
                         preview.hidden = false;
 
-                        checklistMessage(
-                            labelText + " selected for preview."
-                        );
+                        indicator.textContent = "✓ Photo Selected";
+                        indicator.classList.add("selected");
+
+                        chooseButton.textContent = "🔄 Replace " + labelText;
+
+                        checklistMessage(labelText + " ready for preview.");
                     });
 
-                    wrapper.append(label, input, preview);
+                    wrapper.append(
+                        heading,
+                        input,
+                        chooseButton,
+                        indicator,
+                        preview
+                    );
 
                     return wrapper;
                 }
@@ -2504,3 +2525,72 @@ document.getElementById("textJobCustomer")
     updateMobileNavigation();
 
 })();
+
+// =========================================
+// UPGRADE 5: MOBILE CUSTOMER COMMUNICATION
+// =========================================
+
+function getActiveJobCustomerPhone() {
+
+    const job = jobs.find(
+        j => j.id === activeProfileJobId
+    );
+
+    if (!job) return null;
+
+    const customer = customers.find(
+        c => c.id === job.customerId
+    );
+
+    const phone = String(customer?.phone || "")
+        .replace(/[^\d+]/g, "");
+
+    return /^\+?\d{10,15}$/.test(phone) ? phone : null;
+}
+
+// COPY MESSAGE AND OPEN TEXT APP
+
+document.getElementById("copyAndTextCustomer")
+    .addEventListener("click", async () => {
+
+        const message = document.getElementById("jobReportText").value.trim();
+        const phone = getActiveJobCustomerPhone();
+
+        if (!message) {
+            showJobReportStatus("Generate or write a message first.");
+            return;
+        }
+
+        if (!phone) {
+            showJobReportStatus("Customer phone number is missing or invalid.");
+            return;
+        }
+
+        try {
+            await navigator.clipboard.writeText(message);
+
+            showJobReportStatus("Message copied. Opening Messages...");
+
+            window.location.href = `sms:${phone}`;
+
+        } catch (error) {
+            showJobReportStatus(
+                "Couldn't copy the message. Use Copy Message instead."
+            );
+        }
+    });
+
+// CALL CUSTOMER
+
+document.getElementById("callJobCustomer")
+    .addEventListener("click", () => {
+
+        const phone = getActiveJobCustomerPhone();
+
+        if (!phone) {
+            showJobReportStatus("Customer phone number is missing or invalid.");
+            return;
+        }
+
+        window.location.href = `tel:${phone}`;
+    });

@@ -1242,3 +1242,94 @@ html {
         border-radius: 10px;
     }
 }
+
+/* =========================================
+   UPGRADE 4: MOBILE PHOTO PICKERS
+========================================= */
+
+.photo-picker-upgraded {
+    background: #ffffff;
+    border: 1px solid #dce5df;
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 14px;
+}
+
+.photo-picker-upgraded > strong {
+    display: block;
+    margin-bottom: 12px;
+    color: #163b27;
+}
+
+.photo-picker-upgraded .photo-file-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    overflow: hidden;
+}
+
+.photo-picker-upgraded .photo-select-btn {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    margin-top: 0;
+}
+
+.photo-selected-indicator {
+    margin: 10px 0;
+    font-size: 13px;
+    color: #6b7d72;
+}
+
+.photo-selected-indicator.selected {
+    color: #16794b;
+    font-weight: 700;
+}
+
+.photo-picker-upgraded .photo-preview {
+    display: block;
+    width: 100%;
+    max-height: 300px;
+    object-fit: contain;
+    border-radius: 10px;
+}
+
+.photo-picker-upgraded .photo-preview[hidden] {
+    display: none;
+}
+
+/* =========================================
+   UPGRADE 5: MOBILE MESSAGING
+========================================= */
+
+@media (max-width: 700px) {
+
+    .job-report-actions {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .job-report-actions button {
+        width: 100%;
+        min-height: 52px;
+        font-size: 15px;
+    }
+
+    #copyAndTextCustomer {
+        background: #16794b;
+        color: white;
+    }
+
+    #callJobCustomer {
+        background: white;
+        border: 1px solid #16794b;
+        color: #16794b;
+    }
+
+    #jobReportText {
+        font-size: 16px;
+        min-height: 200px;
+    }
+}
