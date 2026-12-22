@@ -278,6 +278,7 @@ function renderLeads() {
 
         const controls = document.createElement("div");
         controls.className = "lead-controls";
+        controls.appendChild(gwcMessageButton(lead, "general"));
 
         const status = document.createElement("select");
         const currentStatus = lead.status || "new";
@@ -566,6 +567,9 @@ function renderCustomers() {
         card.tabIndex = 0;
         card.setAttribute("role", "button");
         card.setAttribute("aria-label", "View " + (customer.name || "customer") + " profile");
+        const messageButton = gwcMessageButton(customer, "general");
+        messageButton.addEventListener("click", event => event.stopPropagation());
+        card.appendChild(messageButton);
 
         card.addEventListener("click", (event) => {
 
@@ -1401,6 +1405,9 @@ function openJobProfile(jobId) {
     loadJobPaymentSummary(jobId);
     loadJobPaymentHistory(jobId);
     loadJobChangeRequests(jobId);
+    const msgArea = document.getElementById("gwcJobMessage");
+    msgArea.replaceChildren();
+    if (customer) msgArea.appendChild(gwcMessageButton(customer, "general"));
 }
 
 function closeJobProfile() {
@@ -2028,6 +2035,7 @@ function renderSnowApplications() {
         const calculated = estimateSnow(a);
         const estimate = typeof a.estimatedPrice === "number" && Number.isFinite(a.estimatedPrice) ? a.estimatedPrice : calculated;
         card.appendChild(snowNode("p", "Internal estimate: " + (estimate === null ? "Manual review" : snowMoney(estimate))));
+        card.appendChild(gwcMessageButton(a, "snow", estimate));
         if (["active", "declined"].includes(a.status)) { list.appendChild(card); return; }
         const label = snowNode("label", "Final price per visit ($), after property review");
         const price = document.createElement("input");
@@ -2828,12 +2836,23 @@ async function loadJobPaymentSummary(jobId) {
         const price = Number(job.price || 0);
         const received = Number(job.paymentReceived || 0);
 
+        // Reconcile against immutable payment entries, without changing money fields.
+        const ledgerSnapshot = await fs.collection("jobs").doc(jobId).collection("payments").get();
+        if (activeProfileJobId !== jobId) return;
+        const ledgerCents = ledgerSnapshot.docs.reduce((sum, entry) => {
+            const cents = entry.data().amountCents;
+            return sum + (Number.isSafeInteger(cents) && cents > 0 ? cents : 0);
+        }, 0);
+        const recordedCents = Math.round(received * 100);
+        const ledgerWarning = ledgerCents === recordedCents
+            ? " | Ledger verified"
+            : " | WARNING: ledger mismatch (entries $" + (ledgerCents / 100).toFixed(2) + ")";
         const balance = Math.max(0, price - received);
 
         summary.textContent =
             "Job Total: $" + price.toFixed(2) +
             " | Received: $" + received.toFixed(2) +
-            " | Remaining: $" + balance.toFixed(2);
+            " | Remaining: $" + balance.toFixed(2) + ledgerWarning;
 
     } catch (error) {
 
@@ -3171,7 +3190,31 @@ async function loadJobChangeRequests(jobId) {
                 "Status: " + request.status;
 
             card.append(title, description, price, status);
-
+            if (request.status === "pending") {
+                const method = document.createElement("select");
+                [["text", "Text"], ["phone", "Phone"], ["email", "Email"], ["in-person", "In person"]].forEach(([v,t]) => method.add(new Option(t,v)));
+                const approve = document.createElement("button"); approve.type = "button"; approve.textContent = "Record customer approval";
+                const decline = document.createElement("button"); decline.type = "button"; decline.textContent = "Decline request";
+                const save = async (decision) => {
+                    if (!confirm("Confirm the customer has actually " + (decision === "approved" ? "approved" : "declined") + " this change?")) return;
+                    approve.disabled = decline.disabled = true;
+                    try {
+                        await fs.collection("jobs").doc(jobId).collection("changeRequests").doc(doc.id).update({
+                            status: decision, approvalMethod: method.value,
+                            decidedBy: currentUser.uid,
+                            decidedAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                        await loadJobChangeRequests(jobId);
+                    } catch(e) { alert("Could not record decision: " + e.message); approve.disabled = decline.disabled = false; }
+                };
+                approve.addEventListener("click", () => save("approved"));
+                decline.addEventListener("click", () => save("declined"));
+                card.append(method, approve, decline);
+            } else if (request.decidedAt) {
+                const audit = document.createElement("p");
+                audit.textContent = "Recorded via " + (request.approvalMethod || "unknown") + " on " + (request.decidedAt.toDate?.().toLocaleString() || "pending timestamp");
+                card.append(audit);
+            }
             container.appendChild(card);
         });
 
@@ -3181,3 +3224,51 @@ async function loadJobChangeRequests(jobId) {
             "Unable to load requests: " + error.message;
     }
 }
+// Round 5/6: shared, editable SMS composer (never sends automatically).
+function gwcMessageButton(record, kind, estimate) {
+    const b = document.createElement("button"); b.type = "button";
+    b.textContent = "Message customer";
+    b.addEventListener("click", () => {
+        const name = record.name || "there";
+        const price = record.approvedPrice ?? estimate;
+        const quote = price !== null && price !== undefined && price !== "" && Number.isFinite(Number(price)) ? "$" + Number(price).toFixed(2) : "a price after property review";
+        document.getElementById("gwcMessagePhone").value = record.phone || "";
+        document.getElementById("gwcMessageBody").value = kind === "snow"
+            ? `Hey ${name}! This is Von with GruntWorkCo. Thanks for applying for our snow route! Your proposed rate is ${quote} per visit, subject to confirming the property and service details. Would you like to move forward?`
+            : `Hi ${name}, this is Von with GruntWorkCo. Just checking in. Please let me know if you have any questions.`;
+        document.getElementById("gwcMessageDialog").hidden = false;
+    });
+    return b;
+}
+function gwcSmsLink(phone, body) {
+    const cleaned = phone.replace(/[^\d+]/g, "");
+    return "sms:" + encodeURIComponent(cleaned) + "?body=" + encodeURIComponent(body);
+}
+document.getElementById("gwcMessageClose").addEventListener("click", () => document.getElementById("gwcMessageDialog").hidden = true);
+document.getElementById("gwcMessageCopy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(document.getElementById("gwcMessageBody").value); alert("Message copied."); }
+    catch(e) { alert("Copy unavailable; select and copy the message manually."); }
+});
+document.getElementById("gwcMessageOpen").addEventListener("click", () => {
+    const phone = document.getElementById("gwcMessagePhone").value;
+    if (!phone.trim()) { alert("Add a phone number first."); return; }
+    window.location.href = gwcSmsLink(phone, document.getElementById("gwcMessageBody").value);
+});
+// Payment correction requests are audit-only; no balance change occurs here.
+document.getElementById("gwcCorrectionForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const jobId = activeProfileJobId;
+    if (!jobId) return;
+    const amount = Number(document.getElementById("gwcCorrectionAmount").value);
+    const reason = document.getElementById("gwcCorrectionReason").value.trim();
+    if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 10000 || !reason) return;
+    const button = e.submitter; button.disabled = true;
+    try {
+        await fs.collection("jobs").doc(jobId).collection("paymentCorrections").add({
+            amountCents: Math.round(amount * 100), reason, status: "review-needed",
+            recordedBy: currentUser.uid, recordedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        e.target.reset(); document.getElementById("gwcCorrectionStatus").textContent = "Correction request logged. Balance unchanged.";
+    } catch(err) { document.getElementById("gwcCorrectionStatus").textContent = err.message; }
+    finally { button.disabled = false; }
+});

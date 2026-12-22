@@ -502,6 +502,8 @@
                     <p id="changeRequestStatus" role="status"></p>
 
                     <div id="changeRequestList"></div>
+                    <div id="gwcJobMessage"></div>
+                    <p class="status-text">Decisions are owner-recorded after customer confirmation; they do not change the invoice automatically.</p>
 
                 </section>
                   <section class="profile-section" aria-labelledby="checklistHeading">
@@ -948,5 +950,14 @@
     <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-database-compat.js"></script>
     <script src="../js/dashboard.js"></script>
+<section id="gwcMessageDialog" class="gwc-message-dialog" hidden aria-label="Customer message composer">
+    <div class="gwc-message-panel">
+        <h3>Customer message</h3>
+        <label>Phone <input id="gwcMessagePhone" type="tel"></label>
+        <label>Editable text <textarea id="gwcMessageBody" rows="7"></textarea></label>
+        <div class="gwc-message-actions"><button id="gwcMessageCopy" type="button">Copy message</button><button id="gwcMessageOpen" type="button">Open Messages</button><button id="gwcMessageClose" type="button">Close</button></div>
+        <p>Review the recipient, pricing and wording before sending. No text is sent automatically.</p>
+    </div>
+</section>
 </body>
 </html>
