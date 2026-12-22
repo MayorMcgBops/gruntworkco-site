@@ -745,6 +745,45 @@
             </div>
         </section>
         </main>
+        <!-- MOBILE BOTTOM NAVIGATION -->
+        <nav class="mobile-nav" aria-label="Mobile navigation">
+
+            <a href="#overview" class="mobile-nav-link">
+                <span aria-hidden="true">🏠</span>
+                <span>Home</span>
+            </a>
+
+            <a href="#jobs" class="mobile-nav-link">
+                <span aria-hidden="true">📋</span>
+                <span>Jobs</span>
+            </a>
+
+            <a href="#customers" class="mobile-nav-link">
+                <span aria-hidden="true">👥</span>
+                <span>Customers</span>
+            </a>
+
+            <button
+                type="button"
+                id="mobileMoreButton"
+                class="mobile-nav-link"
+                aria-expanded="false"
+                aria-controls="mobileMoreMenu"
+            >
+                <span aria-hidden="true">☰</span>
+                <span>More</span>
+            </button>
+
+        </nav>
+
+        <div id="mobileMoreMenu" class="mobile-more-menu" hidden>
+            <a href="#businessStats">Business Stats</a>
+            <a href="#leads">Leads</a>
+            <a href="#quotes">Quotes</a>
+            <a href="#snowApplications">Snow Applications</a>
+            <a href="#snowRoutes">Snow Routes</a>
+            <button type="button" onclick="logout()">Log Out</button>
+        </div>
     </div>
 
     <!-- Firebase Compat SDKs -->

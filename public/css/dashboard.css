@@ -1034,23 +1034,211 @@ html {
     }
 }
 
+/* =========================================
+   MOBILE NAVIGATION
+========================================= */
 
-/* Checklist camera button */
-
-.photo-picker button {
-    display: block;
-    width: 100%;
-    margin-top: 10px;
-    padding: 12px;
-    border: none;
-    border-radius: 10px;
-    background: #16794b;
-    color: white;
-    font-weight: 600;
-    font-size: 15px;
-    cursor: pointer;
+.mobile-nav {
+    display: none;
 }
 
-.photo-picker button:active {
-    background: #105b38;
+.mobile-more-menu[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 700px) {
+
+    .sidebar {
+        display: none;
+    }
+
+    .main-content {
+        margin-left: 0;
+        padding: 18px 14px calc(110px + env(safe-area-inset-bottom));
+    }
+
+    .mobile-nav {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+
+        background: #10281c;
+        border-top: 1px solid #345440;
+
+        padding: 8px 5px calc(8px + env(safe-area-inset-bottom));
+
+        z-index: 900;
+    }
+
+    .mobile-nav-link {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+
+        gap: 5px;
+        min-height: 54px;
+
+        background: transparent;
+        border: none;
+        border-radius: 10px;
+
+        color: #c7dacf;
+        text-decoration: none;
+
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .mobile-nav-link span:first-child {
+        font-size: 23px;
+    }
+
+    .mobile-nav-link.active {
+        background: #2c8f48;
+        color: white;
+    }
+
+    .mobile-more-menu {
+        position: fixed;
+        bottom: calc(80px + env(safe-area-inset-bottom));
+        right: 12px;
+        left: 12px;
+
+        z-index: 901;
+
+        background: #10281c;
+        border-radius: 16px;
+        padding: 12px;
+
+        box-shadow: 0 10px 35px rgba(0,0,0,.25);
+    }
+
+    .mobile-more-menu a,
+    .mobile-more-menu button {
+        display: block;
+        width: 100%;
+        padding: 14px;
+
+        color: white;
+        background: transparent;
+        border: none;
+        border-radius: 8px;
+
+        text-align: left;
+        text-decoration: none;
+        font-weight: 600;
+    }
+
+    .mobile-more-menu a:focus-visible,
+    .mobile-more-menu button:focus-visible {
+        outline: 2px solid white;
+    }
+
+    .section {
+        scroll-margin-top: 20px;
+    }
+}
+
+/* =========================================
+   MOBILE JOB CHECKLISTS
+========================================= */
+
+@media (max-width: 700px) {
+
+    #jobProfileModal {
+        padding: 0;
+        align-items: stretch;
+    }
+
+    #jobProfileModal .modal-content {
+        max-height: 100dvh;
+        height: 100dvh;
+        border-radius: 0;
+        padding: 18px 14px;
+        padding-bottom: calc(100px + env(safe-area-inset-bottom));
+    }
+
+    #checklistAddForm {
+        gap: 12px;
+    }
+
+    #checklistAddForm input,
+    #checklistAddForm textarea {
+        font-size: 16px;
+        padding: 14px;
+    }
+
+    #checklistItems {
+        display: grid;
+        gap: 14px;
+    }
+
+    .checklist-task-card {
+        padding: 18px !important;
+        border-radius: 14px;
+        border: 1px solid #dce5df;
+        background: white;
+    }
+
+    .checklist-task-card > strong {
+        display: block;
+        font-size: 18px;
+        color: #163b27;
+        margin-bottom: 10px;
+    }
+
+    .checklist-task-card > p {
+        font-size: 14px;
+        line-height: 1.6;
+    }
+
+    .checklist-task-card label {
+        display: block;
+        margin-top: 14px;
+        font-weight: 700;
+    }
+
+    .checklist-task-card select,
+    .checklist-task-card textarea {
+        display: block;
+        width: 100%;
+        min-height: 48px;
+        margin-top: 8px;
+        font-size: 16px;
+    }
+
+    .checklist-save-button {
+        width: 100%;
+        min-height: 50px;
+        margin-top: 18px;
+        background: #e2f3e7;
+        border-color: #2c8f48;
+    }
+
+    #checklistAddButton {
+        width: 100%;
+        min-height: 50px;
+    }
+
+    .checklist-photos {
+        padding: 12px;
+    }
+
+    .photo-picker {
+        margin-bottom: 18px;
+    }
+
+    .photo-picker input {
+        font-size: 14px;
+    }
+
+    .photo-picker img {
+        max-height: 220px;
+        border-radius: 10px;
+    }
 }

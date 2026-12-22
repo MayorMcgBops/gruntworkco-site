@@ -1536,7 +1536,7 @@ function setupBusinessManager(config) {
 
         visible.forEach(record => {
             const card = document.createElement("article");
-            card.className = "business-record-card";
+            card.className = "business-record-card checklist-task-card";
 
             const title = document.createElement("h4");
             title.textContent = config.cardTitle(record);
@@ -2126,7 +2126,7 @@ function subscribeJobChecklist(jobId) {
                 notesLabel.appendChild(notes);
                 const save = document.createElement("button");
                 save.type = "button";
-                save.className = "btn-secondary";
+                save.className = "btn-secondary checklist-save-button";
                 save.textContent = "Save Progress";
                 save.addEventListener("click", async () => {
                     if (activeProfileJobId !== jobId) return;
@@ -2170,42 +2170,35 @@ function subscribeJobChecklist(jobId) {
                     const label = document.createElement("label");
                     label.textContent = labelText;
 
-                    // Choose existing photo
-                    const galleryInput = document.createElement("input");
-                    galleryInput.type = "file";
-                    galleryInput.accept = "image/*";
-
-                    // Take new photo
-                    const cameraInput = document.createElement("input");
-                    cameraInput.type = "file";
-                    cameraInput.accept = "image/*";
-                    cameraInput.setAttribute("capture", "environment");
-                    cameraInput.style.display = "none";
-
-                    const cameraButton = document.createElement("button");
-                    cameraButton.type = "button";
-                    cameraButton.textContent = "📷 Take Photo";
+                    const input = document.createElement("input");
+                    input.type = "file";
+                    input.accept = "image/*";
+                    input.setAttribute(
+                        "aria-label",
+                        "Choose " + labelText.toLowerCase()
+                    );
 
                     const preview = document.createElement("img");
                     preview.hidden = true;
                     preview.alt = labelText + " preview";
-                    preview.style.maxWidth = "100%";
-                    preview.style.borderRadius = "10px";
-                    preview.style.marginTop = "10px";
 
                     let previewURL = null;
 
-                    function handlePhoto(file) {
+                    input.addEventListener("change", () => {
+
+                        const file = input.files?.[0];
 
                         if (!file) return;
 
                         if (!file.type.startsWith("image/")) {
                             checklistMessage("Please select an image.");
+                            input.value = "";
                             return;
                         }
 
                         if (file.size > 15 * 1024 * 1024) {
                             checklistMessage("Please choose an image smaller than 15 MB.");
+                            input.value = "";
                             return;
                         }
 
@@ -2219,29 +2212,11 @@ function subscribeJobChecklist(jobId) {
                         preview.hidden = false;
 
                         checklistMessage(
-                            labelText + " ready for preview."
+                            labelText + " selected for preview."
                         );
-                    }
-
-                    galleryInput.addEventListener("change", () => {
-                        handlePhoto(galleryInput.files?.[0]);
                     });
 
-                    cameraInput.addEventListener("change", () => {
-                        handlePhoto(cameraInput.files?.[0]);
-                    });
-
-                    cameraButton.addEventListener("click", () => {
-                        cameraInput.click();
-                    });
-
-                    wrapper.append(
-                        label,
-                        galleryInput,
-                        cameraButton,
-                        cameraInput,
-                        preview
-                    );
+                    wrapper.append(label, input, preview);
 
                     return wrapper;
                 }
@@ -2436,3 +2411,96 @@ document.getElementById("textJobCustomer")
         window.location.href = `sms:${phone}`;
 
     });
+
+// =========================================
+// MOBILE NAVIGATION
+// =========================================
+
+(function initializeMobileNavigation() {
+
+    const nav = document.querySelector(".mobile-nav");
+    const moreButton = document.getElementById("mobileMoreButton");
+    const moreMenu = document.getElementById("mobileMoreMenu");
+
+    if (!nav || !moreButton || !moreMenu) return;
+
+    function closeMore() {
+        moreMenu.hidden = true;
+        moreButton.setAttribute("aria-expanded", "false");
+    }
+
+    function updateMobileNavigation() {
+
+        const hash = window.location.hash || "#overview";
+
+        const moreSections = [
+            "#businessStats",
+            "#leads",
+            "#quotes",
+            "#snowApplications",
+            "#snowRoutes"
+        ];
+
+        nav.querySelectorAll(".mobile-nav-link").forEach(link => {
+
+            const target = link.getAttribute("href");
+
+            const active = target
+                ? target === hash
+                : moreSections.includes(hash);
+
+            link.classList.toggle("active", active);
+
+            if (active) {
+                link.setAttribute("aria-current", "location");
+            } else {
+                link.removeAttribute("aria-current");
+            }
+        });
+    }
+
+    moreButton.addEventListener("click", () => {
+
+        const opening = moreMenu.hidden;
+
+        moreMenu.hidden = !opening;
+
+        moreButton.setAttribute(
+            "aria-expanded",
+            String(opening)
+        );
+    });
+
+    document.querySelectorAll(
+        ".mobile-nav a, .mobile-more-menu a"
+    ).forEach(link => {
+
+        link.addEventListener("click", () => {
+            closeMore();
+            setTimeout(updateMobileNavigation, 0);
+        });
+    });
+
+    document.addEventListener("click", event => {
+
+        if (
+            !moreMenu.hidden &&
+            !moreMenu.contains(event.target) &&
+            !moreButton.contains(event.target)
+        ) {
+            closeMore();
+        }
+    });
+
+    document.addEventListener("keydown", event => {
+
+        if (event.key === "Escape") {
+            closeMore();
+        }
+    });
+
+    window.addEventListener("hashchange", updateMobileNavigation);
+
+    updateMobileNavigation();
+
+})();
