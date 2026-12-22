@@ -624,7 +624,70 @@
                         <p class="status-text">
                             Only verified received payments should be recorded.
                         </p>
+                        <section class="gwc-payment-link-section">
 
+                            <h4>Square Payment Link</h4>
+
+                            <p>
+                                Add a Square-hosted payment link for this job.
+                                The customer will complete payment through Square.
+                            </p>
+
+                            <label for="gwcSquarePaymentLink">
+                                Square Checkout URL
+                            </label>
+
+                            <input
+                                id="gwcSquarePaymentLink"
+                                type="url"
+                                placeholder="https://square.link/..."
+                                autocomplete="off"
+                            >
+
+                            <div class="gwc-payment-link-actions">
+
+                                <button
+                                    type="button"
+                                    id="gwcSaveSquareLink"
+                                    class="btn-primary"
+                                >
+                                    Save Payment Link
+                                </button>
+
+                                <button
+                                    type="button"
+                                    id="gwcCopySquareLink"
+                                    class="btn-primary"
+                                >
+                                    Copy Payment Link
+                                </button>
+
+                            </div>
+
+                            <p
+                                id="gwcSquareLinkStatus"
+                                role="status"
+                            ></p>
+
+                        </section>
+                        <section class="gwc-approval-notifications">
+
+                            <h4>Approval Activity</h4>
+
+                            <button
+                                type="button"
+                                id="gwcRefreshApprovals"
+                                class="btn-primary"
+                            >
+                                Refresh Approval Activity
+                            </button>
+
+                            <div
+                                id="gwcApprovalNotificationList"
+                                aria-live="polite"
+                            ></div>
+
+                        </section>
                         <div
                             id="jobPaymentHistory"
                             aria-live="polite"
@@ -901,7 +964,14 @@
                 </div>
             </div>
 
-            <div class="manager-grid">
+            <div class="gwc-route-board panel" aria-labelledby="gwcRouteHeading">
+  <div class="gwc-route-head"><div><h3 id="gwcRouteHeading">❄️ Today's Snow Route</h3><p>Active stops in route order. Progress is saved to each route stop.</p></div><button id="gwcRouteRefresh" type="button" class="btn-secondary">Refresh Route</button></div>
+  <div class="gwc-route-summary" id="gwcRouteSummary" role="status" aria-live="polite">Loading active stops...</div>
+  <div class="gwc-route-actions"><button id="gwcOpenNextStop" type="button" class="btn-primary">Navigate to Next Stop</button><button id="gwcResetRoute" type="button" class="btn-secondary">Reset for New Snow Event</button></div>
+  <p class="gwc-route-warning">Reset clears the current progress and service timestamps on active route stops. It does not delete jobs or payments. Complete any visit records first.</p>
+  <div id="gwcRouteBoardList" class="gwc-route-list"></div>
+</div>
+<div class="manager-grid">
                 <div class="panel">
                     <h3 id="snowFormTitle">Add Snow Route Stop</h3>
 

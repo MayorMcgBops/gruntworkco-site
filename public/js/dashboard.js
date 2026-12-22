@@ -1408,6 +1408,8 @@ function openJobProfile(jobId) {
     loadJobPaymentHistory(jobId);
     loadJobPaymentCorrections(jobId);
     loadJobChangeRequests(jobId);
+    gwcLoadSquarePaymentLink(jobId);
+    gwcLoadApprovalNotifications();
     gwcLoadPendingChangeLinks(jobId);
     const approvalLinkBox = document.getElementById('gwcApprovalLinkOutput');
     if (approvalLinkBox) approvalLinkBox.value = '';
@@ -1609,6 +1611,7 @@ function setupBusinessManager(config) {
 
         unsubscribe = collection.onSnapshot(
             snapshot => {
+                if (config.collection === "snow_routes") gwcRenderRouteBoard(snapshot.docs);
                 records = snapshot.docs
                     .filter(doc => doc.id !== "draft-001")
                     .map(doc => ({ ...doc.data(), id: doc.id }));
@@ -3577,4 +3580,317 @@ document.getElementById('gwcCopyApprovalLink')?.addEventListener('click',async()
     if (!input.value) return;
     try { await navigator.clipboard.writeText(input.value); document.getElementById('gwcApprovalLinkStatus').textContent='Link copied. Send it to the intended customer.'; }
     catch { input.select(); document.getElementById('gwcApprovalLinkStatus').textContent='Select and copy the link manually.'; }
+});
+// =========================================
+// ROUND 12: SQUARE PAYMENT LINKS
+// =========================================
+
+function gwcValidSquareLink(value) {
+    try {
+        const url = new URL(value);
+
+        return (
+            url.protocol === "https:" &&
+            (
+                url.hostname === "square.link" ||
+                url.hostname.endsWith(".square.link")
+            )
+        );
+    } catch {
+        return false;
+    }
+}
+
+async function gwcLoadSquarePaymentLink(jobId) {
+
+    const input = document.getElementById(
+        "gwcSquarePaymentLink"
+    );
+
+    const status = document.getElementById(
+        "gwcSquareLinkStatus"
+    );
+
+    if (!input || !status) return;
+
+    input.value = "";
+    status.textContent = "Loading payment link...";
+
+    try {
+        const snapshot = await fs.collection("jobs")
+            .doc(jobId)
+            .get();
+
+        if (activeProfileJobId !== jobId) return;
+
+        input.value =
+            snapshot.data()?.squarePaymentLink || "";
+
+        status.textContent = input.value
+            ? "Payment link saved."
+            : "No Square payment link saved.";
+
+    } catch (error) {
+        status.textContent =
+            "Unable to load payment link: " +
+            error.message;
+    }
+}
+
+document.getElementById("gwcSaveSquareLink")
+    ?.addEventListener("click", async () => {
+
+        const jobId = activeProfileJobId;
+
+        const input = document.getElementById(
+            "gwcSquarePaymentLink"
+        );
+
+        const status = document.getElementById(
+            "gwcSquareLinkStatus"
+        );
+
+        if (!jobId || !input || !status) return;
+
+        const link = input.value.trim();
+
+        if (!gwcValidSquareLink(link)) {
+            status.textContent =
+                "Enter a valid HTTPS Square payment link.";
+            return;
+        }
+
+        try {
+            await fs.collection("jobs")
+                .doc(jobId)
+                .update({
+                    squarePaymentLink: link,
+                    squarePaymentLinkUpdatedAt:
+                        firebase.firestore.FieldValue
+                            .serverTimestamp()
+                });
+
+            status.textContent =
+                "✅ Square payment link saved.";
+
+        } catch (error) {
+            status.textContent =
+                "Unable to save payment link: " +
+                error.message;
+        }
+    });
+
+document.getElementById("gwcCopySquareLink")
+    ?.addEventListener("click", async () => {
+
+        const input = document.getElementById(
+            "gwcSquarePaymentLink"
+        );
+
+        const status = document.getElementById(
+            "gwcSquareLinkStatus"
+        );
+
+        if (!gwcValidSquareLink(input?.value || "")) {
+            status.textContent =
+                "Save a valid Square payment link first.";
+            return;
+        }
+
+        try {
+            await navigator.clipboard.writeText(
+                input.value.trim()
+            );
+
+            status.textContent =
+                "✅ Payment link copied.";
+
+        } catch {
+            input.select();
+
+            status.textContent =
+                "Select and copy the link manually.";
+        }
+    });
+    // =========================================
+// ROUND 12: APPROVAL NOTIFICATIONS
+// =========================================
+
+async function gwcLoadApprovalNotifications() {
+
+    const container = document.getElementById(
+        "gwcApprovalNotificationList"
+    );
+
+    if (!container) return;
+
+    container.textContent =
+        "Checking approval activity...";
+
+    try {
+
+        const jobsSnapshot =
+            await fs.collection("jobs").get();
+
+        let approvedJobs = 0;
+        let pendingChangeRequests = 0;
+        let approvedChangeRequests = 0;
+
+        for (const jobDoc of jobsSnapshot.docs) {
+
+            const job = jobDoc.data();
+
+            if (job.scopeApproval?.approved) {
+                approvedJobs++;
+            }
+
+            const changes = await jobDoc.ref
+                .collection("changeRequests")
+                .get();
+
+            changes.forEach(doc => {
+
+                const change = doc.data();
+
+                if (change.status === "pending") {
+                    pendingChangeRequests++;
+                }
+
+                if (change.status === "approved") {
+                    approvedChangeRequests++;
+                }
+            });
+        }
+
+        container.replaceChildren();
+
+        const summary = document.createElement("p");
+
+        summary.textContent =
+            `✅ ${approvedJobs} approved job scopes | ` +
+            `⏳ ${pendingChangeRequests} pending changes | ` +
+            `✅ ${approvedChangeRequests} approved changes`;
+
+        container.appendChild(summary);
+
+    } catch (error) {
+
+        container.textContent =
+            "Unable to load approval activity: " +
+            error.message;
+    }
+}
+
+document.getElementById("gwcRefreshApprovals")
+    ?.addEventListener(
+        "click",
+        gwcLoadApprovalNotifications
+    );
+// ============================================================
+// ROUND 13: SNOW ROUTE NAVIGATION + SERVICE PROGRESS
+// Uses existing snow_routes documents; no new collection or rules.
+// ============================================================
+let gwcRouteStops = [];
+function gwcRouteStatus(stop) {
+    return ["not-started", "in-progress", "completed"].includes(stop.serviceStatus)
+        ? stop.serviceStatus : "not-started";
+}
+function gwcRouteMapsLink(address, provider) {
+    const destination = encodeURIComponent(address);
+    return provider === "apple"
+        ? `https://maps.apple.com/?daddr=${destination}`
+        : `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
+}
+function gwcRenderRouteBoard(docs) {
+    gwcRouteStops = docs.filter(isRealRecord).map(doc => ({id:doc.id,...doc.data()}))
+        .filter(stop => stop.active === true)
+        .sort((a,b) => Number(a.routeOrder || 9999)-Number(b.routeOrder || 9999) || a.id.localeCompare(b.id));
+    gwcPaintRouteBoard();
+}
+function gwcPaintRouteBoard() {
+    const list = document.getElementById("gwcRouteBoardList");
+    const summary = document.getElementById("gwcRouteSummary");
+    if (!list || !summary) return;
+    list.replaceChildren();
+    const completed = gwcRouteStops.filter(s => gwcRouteStatus(s) === "completed").length;
+    const inProgress = gwcRouteStops.filter(s => gwcRouteStatus(s) === "in-progress").length;
+    summary.textContent = `${completed} of ${gwcRouteStops.length} completed · ${inProgress} in progress · ${gwcRouteStops.length-completed-inProgress} remaining`;
+    if (!gwcRouteStops.length) { list.textContent = "No active route stops. Activate confirmed customers first."; return; }
+    for (const stop of gwcRouteStops) {
+        const customer = customers.find(c => c.id === stop.customerId);
+        const card = document.createElement("article"); card.className = "gwc-route-stop";
+        const heading = document.createElement("h4");
+        heading.textContent = `#${stop.routeOrder ?? "?"} · ${customer?.name || "Customer"}`;
+        const address = document.createElement("p"); address.textContent = stop.address || "Address missing";
+        const services = document.createElement("p"); services.textContent = [stop.driveway && "Driveway",stop.sidewalk && "Sidewalk",stop.walkway && "Walkway",stop.iceMelt && "Ice melt"].filter(Boolean).join(" · ") || "Services not specified";
+        const statusLabel = document.createElement("label"); statusLabel.textContent = "Service status";
+        const status = document.createElement("select");
+        [["not-started","Not Started"],["in-progress","In Progress"],["completed","Completed"]].forEach(([v,t])=>status.add(new Option(t,v)));
+        status.value = gwcRouteStatus(stop); statusLabel.append(status);
+        const notesLabel = document.createElement("label"); notesLabel.textContent = "Visit notes";
+        const notes = document.createElement("textarea"); notes.rows=2; notes.maxLength=1000; notes.value=stop.serviceNotes || ""; notesLabel.append(notes);
+        const stamp = document.createElement("p"); stamp.className="gwc-route-stamps";
+        const dateText = t => t?.toDate ? t.toDate().toLocaleString() : "Not recorded";
+        stamp.textContent = `Started: ${dateText(stop.serviceStartedAt)} · Finished: ${dateText(stop.serviceCompletedAt)}`;
+        const actions = document.createElement("div"); actions.className="gwc-route-stop-actions";
+        for (const [provider,label] of [["apple","Apple Maps"],["google","Google Maps"]]) {
+            const link=document.createElement("a"); link.className="btn-secondary gwc-route-map"; link.textContent=label;
+            if (stop.address?.trim()) { link.href=gwcRouteMapsLink(stop.address,provider);link.target="_blank";link.rel="noopener noreferrer"; }
+            else { link.setAttribute("aria-disabled","true"); link.title="Add an address first"; }
+            actions.append(link);
+        }
+        const save=document.createElement("button");save.type="button";save.className="btn-primary";save.textContent="Save Progress";
+        save.addEventListener("click",async()=>{
+            if (!currentUser) return;
+            const next=status.value; const prev=gwcRouteStatus(stop);
+            if (next === "completed" && prev !== "completed" && !confirm("Mark this property completed?")) return;
+            save.disabled=true; save.textContent="Saving...";
+            try {
+                const patch={serviceStatus:next,serviceNotes:notes.value.trim(),serviceUpdatedAt:firebase.firestore.FieldValue.serverTimestamp(),serviceUpdatedBy:currentUser.uid};
+                if (next === "in-progress" && prev === "not-started") patch.serviceStartedAt=firebase.firestore.FieldValue.serverTimestamp();
+                if (next === "completed" && prev !== "completed") {
+                    patch.serviceCompletedAt=firebase.firestore.FieldValue.serverTimestamp();
+                    if (!stop.serviceStartedAt) patch.serviceStartedAt=firebase.firestore.FieldValue.serverTimestamp();
+                }
+                if (next !== "completed" && prev === "completed") patch.serviceCompletedAt=null;
+                await fs.collection("snow_routes").doc(stop.id).update(patch);
+                summary.textContent="Progress saved. Updating route...";
+            } catch(e) { summary.textContent="Unable to save progress: "+e.message; }
+            finally {save.disabled=false;save.textContent="Save Progress";}
+        });
+        actions.append(save);
+        const message=gwcMessageButton(customer || {name:"there",phone:""},"general");
+        message.textContent="Message Customer";
+        actions.append(message);
+        card.append(heading,address,services,statusLabel,notesLabel,stamp,actions);list.append(card);
+    }
+}
+document.getElementById("gwcRouteRefresh")?.addEventListener("click",async()=>{
+    const summary=document.getElementById("gwcRouteSummary");summary.textContent="Refreshing...";
+    try { const snap=await fs.collection("snow_routes").get();gwcRenderRouteBoard(snap.docs); }
+    catch(e){summary.textContent="Unable to refresh: "+e.message;}
+});
+document.getElementById("gwcOpenNextStop")?.addEventListener("click",()=>{
+    const next=gwcRouteStops.find(s=>gwcRouteStatus(s)!=="completed" && s.address?.trim());
+    if (!next){document.getElementById("gwcRouteSummary").textContent="No remaining stops with addresses.";return;}
+    window.open(gwcRouteMapsLink(next.address,"google"),"_blank","noopener,noreferrer");
+});
+document.getElementById("gwcResetRoute")?.addEventListener("click",async()=>{
+    if (!gwcRouteStops.length || !currentUser) return;
+    if (!confirm("Reset all ACTIVE snow stops for a NEW snow event? This clears current progress and timestamps. Make sure all visits are recorded first.")) return;
+    const button=document.getElementById("gwcResetRoute");button.disabled=true;
+    const summary=document.getElementById("gwcRouteSummary");summary.textContent="Resetting route...";
+    try {
+        // Firestore batches support at most 500 writes; chunk conservatively.
+        for(let i=0;i<gwcRouteStops.length;i+=200){
+            const batch=fs.batch();
+            gwcRouteStops.slice(i,i+200).forEach(stop=>batch.update(fs.collection("snow_routes").doc(stop.id),{
+                serviceStatus:"not-started",serviceNotes:"",serviceStartedAt:null,serviceCompletedAt:null,
+                serviceUpdatedAt:firebase.firestore.FieldValue.serverTimestamp(),serviceUpdatedBy:currentUser.uid
+            }));
+            await batch.commit();
+        }
+        summary.textContent="Route reset for new event.";
+    } catch(e){summary.textContent="Reset may be incomplete. Refresh and review each stop: "+e.message;}
+    finally{button.disabled=false;}
 });

@@ -1576,3 +1576,80 @@ html {
 .gwc-approval-links button {min-height:48px; border-radius:10px; cursor:pointer;}
 .gwc-approval-links input,.gwc-approval-links select {width:100%;max-width:100%;box-sizing:border-box;padding:12px;border:1px solid #a9c5b4;border-radius:9px;font-size:16px;}
 .gwc-approval-links #gwcApprovalLinkStatus {padding:10px;background:#eef7f0;color:#164b2c;border-radius:8px;overflow-wrap:anywhere;}
+/* =========================================
+   ROUND 12: PAYMENT LINKS & NOTIFICATIONS
+========================================= */
+
+.gwc-payment-link-section,
+.gwc-approval-notifications {
+    margin-top: 22px;
+    padding: 20px;
+    background: #ffffff;
+    border: 1px solid #dce5df;
+    border-radius: 14px;
+}
+
+.gwc-payment-link-section h4,
+.gwc-approval-notifications h4 {
+    color: #173b29;
+    margin: 0 0 12px;
+}
+
+#gwcSquarePaymentLink {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 13px;
+    margin: 10px 0 16px;
+    border: 1px solid #abc4b4;
+    border-radius: 10px;
+    font-size: 16px;
+}
+
+.gwc-payment-link-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.gwc-payment-link-actions button,
+#gwcRefreshApprovals {
+    min-height: 48px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+#gwcSquareLinkStatus,
+#gwcApprovalNotificationList {
+    margin-top: 14px;
+    color: #185334;
+    line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+    .gwc-payment-link-actions {
+        flex-direction: column;
+    }
+
+    .gwc-payment-link-actions button,
+    #gwcRefreshApprovals {
+        width: 100%;
+    }
+}
+/* ROUND 13 SNOW ROUTE */
+.gwc-route-board {margin-bottom:22px;}
+.gwc-route-head {display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;}
+.gwc-route-head h3 {margin:0 0 6px;}
+.gwc-route-head p,.gwc-route-warning {color:#5b7062;font-size:.88rem;line-height:1.5;}
+.gwc-route-summary {padding:15px;background:#e4f4e9;border-radius:12px;color:#174d2e;font-weight:750;margin:15px 0;}
+.gwc-route-actions,.gwc-route-stop-actions {display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+.gwc-route-actions button,.gwc-route-stop-actions button,.gwc-route-map {min-height:46px;margin:0;}
+.gwc-route-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px;margin-top:18px;}
+.gwc-route-stop {border:1px solid #d6e6db;background:#f8fbf9;border-radius:14px;padding:18px;min-width:0;}
+.gwc-route-stop h4 {margin:0 0 8px;color:#153d28;}
+.gwc-route-stop p {color:#5b7062;overflow-wrap:anywhere;line-height:1.5;}
+.gwc-route-stop label {display:block;font-weight:650;margin:12px 0 8px;}
+.gwc-route-stop select,.gwc-route-stop textarea {width:100%;font-size:16px;margin-top:7px;}
+.gwc-route-map {display:inline-flex;align-items:center;justify-content:center;text-decoration:none;}
+.gwc-route-map[aria-disabled="true"] {opacity:.5;pointer-events:none;}
+.gwc-route-stamps {font-size:.82rem;}
+@media(max-width:700px){.gwc-route-actions button,.gwc-route-stop-actions button,.gwc-route-map{flex:1 1 100%;width:100%;}}
