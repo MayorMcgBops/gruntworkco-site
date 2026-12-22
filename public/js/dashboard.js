@@ -3386,6 +3386,12 @@ const gwcMessageTemplates = {
         `Your scheduled service has been completed! ` +
         `Thanks again for choosing GruntWorkCo.`,
 
+    approval: (name) =>
+        `Hey! This is ${name} with GruntWorkCo. Please review the proposed scope and price for your job. Reply with your approval or any questions before we begin. Thank you!`,
+
+    changeApproval: (name) =>
+        `Hey! This is ${name} with GruntWorkCo. We have an additional-work proposal for your job. Please review the description and price and reply whether you approve before any extra work begins. Thank you!`,
+
     payment: (name) =>
         `Hey! This is ${name} with GruntWorkCo. ` +
         `Just a friendly reminder about the ` +
@@ -3474,3 +3480,23 @@ async function loadJobPaymentCorrections(jobId) {
         }
     } catch(error) { list.textContent = "Could not load corrections: " + error.message; }
 }
+
+// Round 10: live message length and phone format guidance.
+(function setupMessageReview() {
+    const body = document.getElementById("gwcMessageBody");
+    const phone = document.getElementById("gwcMessagePhone");
+    const hint = document.getElementById("gwcMessageLength");
+    if (!body || !hint) return;
+    function refresh() {
+        const count = [...body.value].length;
+        const digits = (phone?.value || "").replace(/\D/g, "");
+        const phoneNote = digits.length === 0 ? "No phone number entered." :
+            ([10, 11].includes(digits.length) ? "Check recipient before sending." : "Check phone number length.");
+        hint.textContent = `${count} characters. ${phoneNote} Messages are not sent automatically.`;
+    }
+    body.addEventListener("input", refresh);
+    phone?.addEventListener("input", refresh);
+    document.getElementById("gwcMessageTemplate")?.addEventListener("change", () => setTimeout(refresh, 0));
+    document.querySelectorAll("[data-gwc-message]").forEach(el => el.addEventListener("click", () => setTimeout(refresh, 0)));
+    refresh();
+})();

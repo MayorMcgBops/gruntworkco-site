@@ -1014,9 +1014,12 @@
             <option value="schedule">📅 Schedule Service</option>
             <option value="completed">✅ Work Completed</option>
             <option value="payment">💳 Payment Reminder</option>
+            <option value="approval">📋 Request Scope Approval</option>
+            <option value="changeApproval">🛠️ Request Additional Work Approval</option>
         </select>
         <label>Phone <input id="gwcMessagePhone" type="tel"></label>
         <label>Editable text <textarea id="gwcMessageBody" rows="7"></textarea></label>
+        <p id="gwcMessageLength" class="gwc-message-hint" role="status">0 characters</p>
         <div class="gwc-message-actions"><button id="gwcMessageCopy" type="button">Copy message</button><button id="gwcMessageOpen" type="button">Open Messages</button><button id="gwcMessageClose" type="button">Close</button></div>
         <p>Review the recipient, pricing and wording before sending. No text is sent automatically.</p>
     </div>

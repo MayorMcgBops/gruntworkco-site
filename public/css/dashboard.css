@@ -1567,3 +1567,6 @@ html {
 #gwcCorrectionList .payment-history-card {border-left:4px solid #236c44;}
 #gwcCorrectionList button {min-height:44px;margin:8px 8px 0 0;}
 @media(max-width:600px){#gwcCorrectionList button{width:100%;}}
+
+/* Round 10: message review */
+.gwc-message-hint { margin: 8px 0 12px; padding: 10px 12px; background: #edf7f0; color: #1b5032; border-radius: 9px; font-size: 0.9rem; line-height: 1.5; }
