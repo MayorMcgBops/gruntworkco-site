@@ -1797,7 +1797,6 @@ function initializeQuoteManager() {
                 button.disabled = true;
 
                 try {
-                    // Deterministic ID prevents duplicate jobs on retries.
                     const jobId = "quote_" + r.id;
                     const jobRef = fs.collection("jobs").doc(jobId);
                     const quoteRef = fs.collection("quotes").doc(r.id);
@@ -2369,7 +2368,7 @@ document.getElementById("generateJobReport")
                 "there";
 
             let message =
-                `Hey ${firstName}! This is Von with GruntWorkCo.\n\n`;
+                `Hey ${firstName}! This is ${getMessagingEmployeeName()} with GruntWorkCo.\n\n`;
 
             message +=
                 `Here's the current progress on your ${job.service || "service"} job.\n\n`;
@@ -2905,6 +2904,54 @@ document.getElementById("recordJobPayment")
 
             const jobRef = fs.collection("jobs").doc(jobId);
 
+            // Verify existing payment history.
+            const [jobSnapshot, paymentSnapshot] = await Promise.all([
+                jobRef.get(),
+                jobRef.collection("payments").get()
+            ]);
+
+            if (!jobSnapshot.exists) {
+                throw new Error("Job not found.");
+            }
+
+            const job = jobSnapshot.data();
+
+            const recordedCents = Math.round(
+                Number(job.paymentReceived || 0) * 100
+            );
+
+            const ledgerCents = paymentSnapshot.docs.reduce(
+                (total, doc) => {
+                    const payment = doc.data();
+
+                    if (
+                        !Number.isSafeInteger(payment.amountCents) ||
+                        payment.amountCents <= 0
+                    ) {
+                        throw new Error(
+                            "Invalid payment history entry detected."
+                        );
+                    }
+
+                    return total + payment.amountCents;
+                },
+                0
+            );
+
+            if (
+                !Number.isSafeInteger(recordedCents) ||
+                recordedCents !== ledgerCents
+            ) {
+                throw new Error(
+                    "Payment blocked: Job balance and payment " +
+                    "history do not match. Review the records first."
+                );
+            }
+
+            const paymentRef = jobRef
+                .collection("payments")
+                .doc();
+            const paymentId = paymentRef.id;
             await fs.runTransaction(async transaction => {
 
                 const snapshot = await transaction.get(jobRef);
@@ -2935,11 +2982,9 @@ document.getElementById("recordJobPayment")
                         "Payment exceeds the job balance."
                     );
                 }
-                const paymentRef = jobRef
-                    .collection("payments")
-                    .doc();
-
+    
                 transaction.set(paymentRef, {
+                    paymentId,
                     amountCents: cents,
                     method: method,
                     status: "received",
@@ -2948,6 +2993,7 @@ document.getElementById("recordJobPayment")
                         firebase.firestore.FieldValue.serverTimestamp()
                 });
                 transaction.update(jobRef, {
+                    lastPaymentId: paymentId,
                     paymentReceived: newReceived / 100,
                     paymentStatus:
                         newReceived >= priceCents ? "paid" : "partial",
@@ -3234,8 +3280,8 @@ function gwcMessageButton(record, kind, estimate) {
         const quote = price !== null && price !== undefined && price !== "" && Number.isFinite(Number(price)) ? "$" + Number(price).toFixed(2) : "a price after property review";
         document.getElementById("gwcMessagePhone").value = record.phone || "";
         document.getElementById("gwcMessageBody").value = kind === "snow"
-            ? `Hey ${name}! This is Von with GruntWorkCo. Thanks for applying for our snow route! Your proposed rate is ${quote} per visit, subject to confirming the property and service details. Would you like to move forward?`
-            : `Hi ${name}, this is Von with GruntWorkCo. Just checking in. Please let me know if you have any questions.`;
+            ? `Hey ${name}! This is ${getMessagingEmployeeName()} with GruntWorkCo. Thanks for applying for our snow route! Your proposed rate is ${quote} per visit, subject to confirming the property and service details. Would you like to move forward?`
+            : `Hi ${name}, this is ${getMessagingEmployeeName()} with GruntWorkCo. Just checking in. Please let me know if you have any questions.`;
         document.getElementById("gwcMessageDialog").hidden = false;
     });
     return b;
@@ -3272,3 +3318,88 @@ document.getElementById("gwcCorrectionForm")?.addEventListener("submit", async e
     } catch(err) { document.getElementById("gwcCorrectionStatus").textContent = err.message; }
     finally { button.disabled = false; }
 });
+// =========================================
+// GRUNTWORKCO MESSAGE TEMPLATES
+// DYNAMIC EMPLOYEE NAMES
+// =========================================
+
+function getMessagingEmployeeName() {
+
+    const fullName =
+        currentEmployee?.name?.trim() || "GruntWorkCo";
+
+    return fullName.split(/\s+/)[0];
+}
+
+const gwcMessageTemplates = {
+
+    snowQuote: (name) =>
+        `Hey! This is ${name} with GruntWorkCo. ` +
+        `Thanks for applying for our snow route! ` +
+        `I have your quote ready. Let me know if ` +
+        `you'd like to move forward!`,
+
+    snowScheduled: (name) =>
+        `Hey! This is ${name} with GruntWorkCo! ❄️ ` +
+        `I'm monitoring the snowfall and planning ` +
+        `to begin snow removal service today. ` +
+        `I'll keep you updated if the schedule changes.`,
+
+    snowComplete: (name) =>
+        `Hey! This is ${name} with GruntWorkCo! ❄️ ` +
+        `Your snow removal service has been completed. ` +
+        `Thanks for choosing GruntWorkCo!`,
+
+    quote: (name) =>
+        `Hey! This is ${name} with GruntWorkCo. ` +
+        `Your quote is ready! Let me know if you'd ` +
+        `like to move forward with the service.`,
+
+    followup: (name) =>
+        `Hey! This is ${name} with GruntWorkCo. ` +
+        `Just checking in to see if you have any ` +
+        `questions about our services!`,
+
+    schedule: (name) =>
+        `Hey! This is ${name} with GruntWorkCo. ` +
+        `I'm reaching out to schedule your service. ` +
+        `What day and time works best for you?`,
+
+    completed: (name) =>
+        `Hey! This is ${name} with GruntWorkCo. ` +
+        `Your scheduled service has been completed! ` +
+        `Thanks again for choosing GruntWorkCo.`,
+
+    payment: (name) =>
+        `Hey! This is ${name} with GruntWorkCo. ` +
+        `Just a friendly reminder about the ` +
+        `outstanding payment for your completed service. ` +
+        `Please let me know if you need payment details. ` +
+        `Thank you!`
+};
+
+document.getElementById("gwcMessageTemplate")
+    ?.addEventListener("change", event => {
+
+        const template =
+            gwcMessageTemplates[event.target.value];
+
+        if (!template) return;
+
+        const messageBox =
+            document.getElementById("gwcMessageBody");
+
+        if (
+            messageBox.value.trim() &&
+            !confirm(
+                "Replace your current message with this template?"
+            )
+        ) {
+            event.target.value = "";
+            return;
+        }
+
+        const employeeName = getMessagingEmployeeName();
+
+        messageBox.value = template(employeeName);
+    });

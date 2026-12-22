@@ -558,6 +558,51 @@
                     </button>
 
                     <p id="paymentRecordStatus" role="status"></p>
+                    <!-- PAYMENT CORRECTION REQUESTS -->
+                    <div class="gwc-upgrade-form">
+
+                        <h4>Payment Corrections</h4>
+
+                        <p class="status-text">
+                            Log a correction request without changing
+                            the original payment history.
+                        </p>
+
+                        <form id="gwcCorrectionForm">
+
+                            <label for="gwcCorrectionAmount">
+                                Correction Amount ($)
+                            </label>
+
+                            <input
+                                id="gwcCorrectionAmount"
+                                type="number"
+                                min="-10000"
+                                max="10000"
+                                step="0.01"
+                                required
+                            >
+
+                            <label for="gwcCorrectionReason">
+                                Reason for Correction
+                            </label>
+
+                            <textarea
+                                id="gwcCorrectionReason"
+                                rows="3"
+                                maxlength="500"
+                                required
+                            ></textarea>
+
+                            <button type="submit" class="btn-primary">
+                                Log Correction Request
+                            </button>
+
+                            <p id="gwcCorrectionStatus" role="status"></p>
+
+                        </form>
+
+                    </div>
                     <div class="payment-history-section">
 
                         <h4>Payment History</h4>
@@ -953,6 +998,21 @@
 <section id="gwcMessageDialog" class="gwc-message-dialog" hidden aria-label="Customer message composer">
     <div class="gwc-message-panel">
         <h3>Customer message</h3>
+        <label for="gwcMessageTemplate">
+            Message Template
+        </label>
+
+        <select id="gwcMessageTemplate">
+            <option value="">Keep Current Message</option>
+            <option value="snowQuote">❄️ Snow Route Quote</option>
+            <option value="snowScheduled">❄️ Snow Service Scheduled</option>
+            <option value="snowComplete">✅ Snow Removal Completed</option>
+            <option value="quote">💰 Quote Ready</option>
+            <option value="followup">👋 Customer Follow-Up</option>
+            <option value="schedule">📅 Schedule Service</option>
+            <option value="completed">✅ Work Completed</option>
+            <option value="payment">💳 Payment Reminder</option>
+        </select>
         <label>Phone <input id="gwcMessagePhone" type="tel"></label>
         <label>Editable text <textarea id="gwcMessageBody" rows="7"></textarea></label>
         <div class="gwc-message-actions"><button id="gwcMessageCopy" type="button">Copy message</button><button id="gwcMessageOpen" type="button">Open Messages</button><button id="gwcMessageClose" type="button">Close</button></div>

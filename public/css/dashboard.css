@@ -1485,3 +1485,79 @@ html {
 .gwc-message-panel .gwc-message-actions {display:flex; gap:8px; flex-wrap:wrap;}
 .gwc-message-panel .gwc-message-actions button {margin:0;}
 @media(max-width:600px){.gwc-message-panel .gwc-message-actions button {flex:1 1 100%;} .gwc-action-btn {max-width:100%;}}
+/* =========================================
+   GRUNTWORKCO MESSAGE TEMPLATES
+========================================= */
+
+#gwcMessageTemplate {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 14px;
+
+    margin-top: 8px;
+    margin-bottom: 18px;
+
+    background: #ffffff;
+    color: #183c29;
+
+    border: 1px solid #a9c5b4;
+    border-radius: 10px;
+
+    font-size: 16px;
+    font-family: inherit;
+}
+
+#gwcMessageTemplate:focus-visible {
+    outline: 3px solid #f2b84b;
+    outline-offset: 2px;
+}
+
+#gwcMessageBody {
+    min-height: 160px;
+    resize: vertical;
+}
+/* =========================================
+   PAYMENT CORRECTION REQUESTS
+========================================= */
+
+.gwc-upgrade-form {
+    margin-top: 22px;
+    padding: 18px;
+    background: #ffffff;
+    border: 1px solid #dce5df;
+    border-radius: 12px;
+}
+
+.gwc-upgrade-form h4 {
+    margin: 0 0 12px;
+    color: #163b27;
+}
+
+#gwcCorrectionForm {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+#gwcCorrectionForm input,
+#gwcCorrectionForm textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cbd5d1;
+    border-radius: 9px;
+    font-size: 16px;
+}
+
+#gwcCorrectionStatus {
+    margin-top: 12px;
+    color: #166534;
+    font-size: 14px;
+}
+
+@media (max-width: 700px) {
+    #gwcCorrectionForm button {
+        width: 100%;
+        min-height: 52px;
+    }
+}
