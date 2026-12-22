@@ -1262,7 +1262,9 @@ function initializeJobForm() {
             scheduledDate: document.getElementById("jobDate").value,
             status: document.getElementById("jobStatus").value,
             price,
-            paymentStatus: document.getElementById("jobPaymentStatus").value,
+            paymentReceived: 0,
+            paymentReceivedCents: 0,
+            paymentStatus: "unpaid",
             notes: document.getElementById("jobNotes").value.trim(),
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         };
@@ -1404,6 +1406,7 @@ function openJobProfile(jobId) {
     loadJobScopeApproval(jobId);
     loadJobPaymentSummary(jobId);
     loadJobPaymentHistory(jobId);
+    loadJobPaymentCorrections(jobId);
     loadJobChangeRequests(jobId);
     const msgArea = document.getElementById("gwcJobMessage");
     msgArea.replaceChildren();
@@ -1825,7 +1828,9 @@ function initializeQuoteManager() {
                             scheduledDate: "",
                             status: "scheduled",
                             price: quote.total,
-                            paymentStatus: "unpaid",
+                            paymentReceived: 0,
+            paymentReceivedCents: 0,
+            paymentStatus: "unpaid",
                             quoteId: r.id,
                             createdAt: firebase.firestore.FieldValue.serverTimestamp()
                         });
@@ -1958,7 +1963,9 @@ function initializeSnowManager() {
                         scheduledDate: today,
                         status: "completed",
                         price: r.pricePerVisit || 0,
-                        paymentStatus: "unpaid",
+                        paymentReceived: 0,
+            paymentReceivedCents: 0,
+            paymentStatus: "unpaid",
                         notes: r.notes || "",
                         createdBy: currentUser.uid,
                         createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -2842,10 +2849,13 @@ async function loadJobPaymentSummary(jobId) {
             const cents = entry.data().amountCents;
             return sum + (Number.isSafeInteger(cents) && cents > 0 ? cents : 0);
         }, 0);
+        const corrections = await fs.collection("jobs").doc(jobId).collection("paymentCorrections").get();
+        if (activeProfileJobId !== jobId) return;
+        const approvedCents = corrections.docs.reduce((sum, d) => sum + (d.data().status === "approved" ? d.data().amountCents : 0), 0);
         const recordedCents = Math.round(received * 100);
-        const ledgerWarning = ledgerCents === recordedCents
+        const ledgerWarning = ledgerCents + approvedCents === recordedCents
             ? " | Ledger verified"
-            : " | WARNING: ledger mismatch (entries $" + (ledgerCents / 100).toFixed(2) + ")";
+            : " | WARNING: ledger mismatch (net $" + ((ledgerCents + approvedCents) / 100).toFixed(2) + ")";
         const balance = Math.max(0, price - received);
 
         summary.textContent =
@@ -2938,10 +2948,13 @@ document.getElementById("recordJobPayment")
                 0
             );
 
-            if (
-                !Number.isSafeInteger(recordedCents) ||
-                recordedCents !== ledgerCents
-            ) {
+              const correctionsSnapshot = await jobRef.collection("paymentCorrections").get();
+              const adjustmentCents = correctionsSnapshot.docs.reduce((sum, d) =>
+                  sum + (d.data().status === "approved" ? d.data().amountCents : 0), 0);
+              if (
+                  !Number.isSafeInteger(recordedCents) ||
+                  recordedCents !== ledgerCents + adjustmentCents
+              ) {
                 throw new Error(
                     "Payment blocked: Job balance and payment " +
                     "history do not match. Review the records first."
@@ -2975,6 +2988,7 @@ document.getElementById("recordJobPayment")
                     throw new Error("Invalid stored payment amounts.");
                 }
 
+                if (receivedCents !== ledgerCents + adjustmentCents) throw new Error("Balance changed. Reload and retry.");
                 const newReceived = receivedCents + cents;
 
                 if (newReceived > priceCents) {
@@ -2995,6 +3009,7 @@ document.getElementById("recordJobPayment")
                 transaction.update(jobRef, {
                     lastPaymentId: paymentId,
                     paymentReceived: newReceived / 100,
+                    paymentReceivedCents: newReceived,
                     paymentStatus:
                         newReceived >= priceCents ? "paid" : "partial",
                     lastPaymentMethod: method,
@@ -3315,6 +3330,7 @@ document.getElementById("gwcCorrectionForm")?.addEventListener("submit", async e
             recordedBy: currentUser.uid, recordedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
         e.target.reset(); document.getElementById("gwcCorrectionStatus").textContent = "Correction request logged. Balance unchanged.";
+        await loadJobPaymentCorrections(jobId);
     } catch(err) { document.getElementById("gwcCorrectionStatus").textContent = err.message; }
     finally { button.disabled = false; }
 });
@@ -3403,3 +3419,58 @@ document.getElementById("gwcMessageTemplate")
 
         messageBox.value = template(employeeName);
     });
+// PAYMENT CORRECTION REVIEW: original entries remain immutable.
+async function loadJobPaymentCorrections(jobId) {
+    const list = document.getElementById("gwcCorrectionList");
+    if (!list) return;
+    list.textContent = "Loading correction requests...";
+    try {
+        const snap = await fs.collection("jobs").doc(jobId).collection("paymentCorrections").get();
+        if (activeProfileJobId !== jobId) return;
+        list.replaceChildren();
+        if (snap.empty) { list.textContent = "No correction requests."; return; }
+        for (const doc of snap.docs) {
+            const item = doc.data();
+            const card = document.createElement("article"); card.className = "payment-history-card";
+            const label = document.createElement("strong");
+            label.textContent = (item.amountCents / 100).toFixed(2) + " USD | " + item.status;
+            const reason = document.createElement("p"); reason.textContent = item.reason;
+            card.append(label, reason);
+            if (item.status === "review-needed") {
+                const yes = document.createElement("button"); yes.type = "button"; yes.className = "gwc-action-btn"; yes.textContent = "Approve adjustment";
+                const no = document.createElement("button"); no.type = "button"; no.className = "gwc-action-btn gwc-action-secondary"; no.textContent = "Reject";
+                const decide = async decision => {
+                    if (!confirm(decision === "approved" ? "Apply this correction to the job balance? Verify the underlying payment first." : "Reject this correction request?")) return;
+                    yes.disabled = no.disabled = true;
+                    try {
+                        const jobRef = fs.collection("jobs").doc(jobId);
+                        const correctionRef = jobRef.collection("paymentCorrections").doc(doc.id);
+                        await fs.runTransaction(async tx => {
+                            const [jobSnap, correctionSnap] = await Promise.all([tx.get(jobRef), tx.get(correctionRef)]);
+                            if (!jobSnap.exists || !correctionSnap.exists || correctionSnap.data().status !== "review-needed") throw new Error("Request already handled.");
+                            const job = jobSnap.data(); const correction = correctionSnap.data();
+                            const oldCents = Math.round(Number(job.paymentReceived || 0) * 100);
+                            const priceCents = Math.round(Number(job.price || 0) * 100);
+                            const nextCents = oldCents + (decision === "approved" ? correction.amountCents : 0);
+                            if (!Number.isSafeInteger(nextCents) || nextCents < 0 || nextCents > priceCents) throw new Error("Correction would make the balance invalid.");
+                            tx.update(correctionRef, {
+                                status: decision, decidedBy: currentUser.uid,
+                                decidedAt: firebase.firestore.FieldValue.serverTimestamp()
+                            });
+                            if (decision === "approved") tx.update(jobRef, {
+                                lastCorrectionId: doc.id, paymentReceivedCents: nextCents,
+                                paymentReceived: nextCents / 100,
+                                paymentStatus: nextCents === 0 ? "unpaid" : nextCents === priceCents ? "paid" : "partial"
+                            });
+                        });
+                        await Promise.all([loadJobPaymentCorrections(jobId), loadJobPaymentSummary(jobId), loadJobPaymentHistory(jobId)]);
+                    } catch (error) { alert("Correction failed: " + error.message); yes.disabled = no.disabled = false; }
+                };
+                yes.addEventListener("click", () => decide("approved"));
+                no.addEventListener("click", () => decide("rejected"));
+                card.append(yes, no);
+            }
+            list.appendChild(card);
+        }
+    } catch(error) { list.textContent = "Could not load corrections: " + error.message; }
+}
