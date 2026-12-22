@@ -432,6 +432,61 @@
                     </form>
                     <div id="checklistItems" style="display:grid;gap:12px;margin-top:16px"></div>
                   </section>
+                  <section class="profile-section">
+
+                    <h3>Job Completion Report</h3>
+
+                    <p>
+                        Generate a summary of completed checklist tasks
+                        to send to your customer.
+                    </p>
+
+                    <button
+                        type="button"
+                        id="generateJobReport"
+                        class="btn-primary"
+                    >
+                        Generate Completion Report
+                    </button>
+
+                    <label for="jobReportText">
+                        Customer Message
+                    </label>
+
+                    <textarea
+                        id="jobReportText"
+                        rows="10"
+                        maxlength="5000"
+                        placeholder="Your completion report will appear here..."
+                    ></textarea>
+
+                    <div class="job-report-actions">
+
+                        <button
+                            type="button"
+                            id="copyJobReport"
+                            class="btn-secondary"
+                        >
+                            Copy Message
+                        </button>
+
+                        <button
+                            type="button"
+                            id="textJobCustomer"
+                            class="btn-primary"
+                        >
+                            Open Messages
+                        </button>
+
+                    </div>
+
+                    <p
+                        id="jobReportStatus"
+                        role="status"
+                        aria-live="polite"
+                    ></p>
+
+                </section>
                 <button
                     type="button"
                     id="editProfileJob"

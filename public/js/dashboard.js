@@ -2150,8 +2150,263 @@ function subscribeJobChecklist(jobId) {
                     } catch (error) { checklistMessage("Save failed: " + error.message); }
                     finally { save.disabled = false; }
                 });
-                card.append(title, description, statusLabel, notesLabel, save);
+                // ==============================================
+                // LOCAL BEFORE / AFTER PHOTO PREVIEW
+                // ==============================================
+
+                const photoSection = document.createElement("div");
+                photoSection.className = "checklist-photos";
+
+                const photoHeading = document.createElement("h4");
+                photoHeading.textContent = "Before & After Photos";
+
+                photoSection.appendChild(photoHeading);
+
+                function createPhotoPicker(labelText) {
+
+                    const wrapper = document.createElement("div");
+                    wrapper.className = "photo-picker";
+
+                    const label = document.createElement("label");
+                    label.textContent = labelText;
+
+                    const input = document.createElement("input");
+                    input.type = "file";
+                    input.accept = "image/*";
+
+                    const preview = document.createElement("img");
+                    preview.hidden = true;
+                    preview.alt = labelText + " preview";
+                    preview.style.maxWidth = "100%";
+                    preview.style.borderRadius = "10px";
+                    preview.style.marginTop = "10px";
+
+                    let previewURL = null;
+
+                    input.addEventListener("change", () => {
+
+                        const file = input.files?.[0];
+
+                        if (!file) return;
+
+                        if (!file.type.startsWith("image/")) {
+                            checklistMessage("Please select an image.");
+                            input.value = "";
+                            return;
+                        }
+
+                        if (file.size > 15 * 1024 * 1024) {
+                            checklistMessage("Please choose an image smaller than 15 MB.");
+                            input.value = "";
+                            return;
+                        }
+
+                        if (previewURL) {
+                            URL.revokeObjectURL(previewURL);
+                        }
+
+                        previewURL = URL.createObjectURL(file);
+
+                        preview.src = previewURL;
+                        preview.hidden = false;
+
+                        checklistMessage(
+                            labelText + " selected. Keep the original in Photos."
+                        );
+                    });
+
+                    wrapper.append(label, input, preview);
+
+                    return wrapper;
+                }
+
+                photoSection.appendChild(
+                    createPhotoPicker("Before Photo")
+                );
+
+                photoSection.appendChild(
+                    createPhotoPicker("After Photo")
+                );
+                card.append(
+                    title,
+                    description,
+                    statusLabel,
+                    notesLabel,
+                    photoSection,
+                    save
+                );
                 list.appendChild(card);
             });
         }, error => { if (activeProfileJobId === jobId) checklistMessage("Cannot load checklist: " + error.message); });
 }
+
+// =====================================================
+// GRUNTWORKCO JOB COMPLETION REPORTS
+// =====================================================
+
+function showJobReportStatus(message) {
+    document.getElementById("jobReportStatus").textContent =
+        message;
+}
+
+document.getElementById("generateJobReport")
+    .addEventListener("click", async () => {
+
+        const jobId = activeProfileJobId;
+
+        if (!jobId || !currentUser || !currentEmployee) {
+            showJobReportStatus("Open a job first.");
+            return;
+        }
+
+        const job = jobs.find(j => j.id === jobId);
+
+        if (!job) return;
+
+        const customer = customers.find(
+            c => c.id === job.customerId
+        );
+
+        showJobReportStatus("Generating report...");
+
+        try {
+
+            const snapshot = await fs
+                .collection("jobs")
+                .doc(jobId)
+                .collection("checklist")
+                .get();
+
+            const tasks = snapshot.docs.map(doc => doc.data());
+
+            const completed = tasks.filter(
+                task => task.status === "completed"
+            );
+
+            const unfinished = tasks.filter(
+                task => task.status !== "completed"
+            );
+
+            const firstName =
+                customer?.name?.trim().split(/\s+/)[0] ||
+                "there";
+
+            let message =
+                `Hey ${firstName}! This is Von with GruntWorkCo.\n\n`;
+
+            message +=
+                `Here's the current progress on your ${job.service || "service"} job.\n\n`;
+
+            message += "Completed work:\n";
+
+            if (completed.length) {
+                completed.forEach(task => {
+                    message += `• ${task.title}\n`;
+                });
+            } else {
+                message += "• No tasks marked complete yet.\n";
+            }
+
+            if (unfinished.length) {
+
+                message += "\nRemaining work:\n";
+
+                unfinished.forEach(task => {
+                    message +=
+                        `• ${task.title} (${task.status || "todo"})`;
+
+                    if (task.notes) {
+                        message += `: ${task.notes}`;
+                    }
+
+                    message += "\n";
+                });
+            }
+
+            message +=
+                "\nI can share the before-and-after photos from my phone for your review.";
+
+            message +=
+                "\n\nThanks again for choosing GruntWorkCo!";
+
+            document.getElementById("jobReportText").value =
+                message;
+
+            showJobReportStatus("Report generated. Review before sending.");
+
+        } catch (error) {
+
+            console.error(error);
+
+            showJobReportStatus(
+                "Unable to generate report: " + error.message
+            );
+        }
+
+    });
+
+
+// =====================================================
+// COPY MESSAGE
+// =====================================================
+
+document.getElementById("copyJobReport")
+    .addEventListener("click", async () => {
+
+        const message =
+            document.getElementById("jobReportText").value;
+
+        if (!message.trim()) {
+            showJobReportStatus("Generate or enter a message first.");
+            return;
+        }
+
+        try {
+
+            await navigator.clipboard.writeText(message);
+
+            showJobReportStatus(
+                "Message copied! You can paste it into Messages."
+            );
+
+        } catch (error) {
+
+            showJobReportStatus(
+                "Automatic copying failed. Select and copy the text manually."
+            );
+
+        }
+
+    });
+
+
+// =====================================================
+// OPEN CUSTOMER TEXT MESSAGES
+// =====================================================
+
+document.getElementById("textJobCustomer")
+    .addEventListener("click", () => {
+
+        const job = jobs.find(
+            j => j.id === activeProfileJobId
+        );
+
+        if (!job) return;
+
+        const customer = customers.find(
+            c => c.id === job.customerId
+        );
+
+        const phone = String(customer?.phone || "")
+            .replace(/[^\d+]/g, "");
+
+        if (!/^\+?\d{10,15}$/.test(phone)) {
+            showJobReportStatus(
+                "This customer needs a valid phone number."
+            );
+            return;
+        }
+
+        window.location.href = `sms:${phone}`;
+
+    });
