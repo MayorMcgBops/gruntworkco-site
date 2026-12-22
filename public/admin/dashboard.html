@@ -418,7 +418,26 @@
 
                 </div>
 
+                <!-- JOB SCOPE APPROVAL -->
+                <section class="profile-section">
 
+                    <h3>🔒 Job Scope Agreement</h3>
+
+                    <p id="scopeApprovalStatus">
+                        Checking approval status...
+                    </p>
+
+                    <div id="scopeApprovalDetails"></div>
+
+                    <button
+                        type="button"
+                        id="approveJobScope"
+                        class="btn-primary"
+                    >
+                        Record Customer Approval
+                    </button>
+
+                </section>
                   <section class="profile-section" aria-labelledby="checklistHeading">
                     <h3 id="checklistHeading">Job Checklist</h3>
                     <p>Agree on the scope before starting. Photos and customer approval come in later upgrades.</p>
@@ -432,6 +451,47 @@
                     </form>
                     <div id="checklistItems" style="display:grid;gap:12px;margin-top:16px"></div>
                   </section>
+                  <!-- JOB PAYMENT TRACKING -->
+                <section class="profile-section">
+
+                    <h3>💰 Payment Tracking</h3>
+
+                    <p id="jobPaymentSummary">
+                        Loading payment information...
+                    </p>
+
+                    <label for="paymentMethod">Payment Method</label>
+
+                    <select id="paymentMethod">
+                        <option value="Square">Square</option>
+                        <option value="Venmo">Venmo</option>
+                        <option value="Cash App">Cash App</option>
+                        <option value="Apple Cash">Apple Cash</option>
+                        <option value="Cash">Cash</option>
+                        <option value="Other">Other</option>
+                    </select>
+
+                    <label for="paymentAmount">Amount Received ($)</label>
+
+                    <input
+                        type="number"
+                        id="paymentAmount"
+                        min="0.01"
+                        step="0.01"
+                        placeholder="0.00"
+                    >
+
+                    <button
+                        type="button"
+                        id="recordJobPayment"
+                        class="btn-primary"
+                    >
+                        Record Received Payment
+                    </button>
+
+                    <p id="paymentRecordStatus" role="status"></p>
+
+                </section>
                   <section class="profile-section">
 
                     <h3>Job Completion Report</h3>

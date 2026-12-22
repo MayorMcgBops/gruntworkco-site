@@ -1377,6 +1377,8 @@ function openJobProfile(jobId) {
 
     modal.querySelector(".modal-content").focus();
     subscribeJobChecklist(jobId);
+    loadJobScopeApproval(jobId);
+    loadJobPaymentSummary(jobId);
 }
 
 function closeJobProfile() {
@@ -2593,4 +2595,301 @@ document.getElementById("callJobCustomer")
         }
 
         window.location.href = `tel:${phone}`;
+    });
+
+    // =========================================
+// JOB SCOPE APPROVAL
+// =========================================
+
+async function loadJobScopeApproval(jobId) {
+
+    const status = document.getElementById("scopeApprovalStatus");
+    const details = document.getElementById("scopeApprovalDetails");
+    const button = document.getElementById("approveJobScope");
+
+    status.textContent = "Loading approval...";
+    details.replaceChildren();
+
+    try {
+
+        const snapshot = await fs.collection("jobs").doc(jobId).get();
+
+        if (activeProfileJobId !== jobId) return;
+
+        const approval = snapshot.data()?.scopeApproval;
+
+        if (approval?.approved) {
+
+            status.textContent = "✅ Customer approval recorded";
+            button.hidden = true;
+
+            const price = document.createElement("p");
+            price.textContent =
+                "Agreed price: $" +
+                Number(approval.agreedPrice || 0).toFixed(2);
+
+            const count = document.createElement("p");
+            count.textContent =
+                "Approved tasks: " +
+                (approval.tasks?.length || 0);
+
+            const list = document.createElement("ul");
+
+            (approval.tasks || []).forEach(task => {
+                const item = document.createElement("li");
+                item.textContent = task.title + (
+                    task.description ? ": " + task.description : ""
+                );
+                list.appendChild(item);
+            });
+
+            details.append(price, count, list);
+
+        } else {
+
+            status.textContent = "⏳ Customer approval not recorded";
+            button.hidden = false;
+
+        }
+
+    } catch (error) {
+
+        status.textContent = "Unable to load approval: " + error.message;
+
+    }
+}
+
+document.getElementById("approveJobScope")
+    .addEventListener("click", async () => {
+
+        const jobId = activeProfileJobId;
+
+        if (!jobId || !currentUser || !currentEmployee) return;
+
+        const jobRef = fs.collection("jobs").doc(jobId);
+        const button = document.getElementById("approveJobScope");
+
+        button.disabled = true;
+
+        try {
+
+            const jobSnapshot = await jobRef.get();
+
+            if (!jobSnapshot.exists) {
+                throw new Error("Job not found.");
+            }
+
+            if (jobSnapshot.data().scopeApproval?.approved) {
+                throw new Error("Scope approval already recorded.");
+            }
+
+            const taskSnapshot = await jobRef
+                .collection("checklist")
+                .get();
+
+            const tasks = taskSnapshot.docs.map(doc => ({
+                id: doc.id,
+                title: doc.data().title || "",
+                description: doc.data().description || ""
+            }));
+
+            if (!tasks.length) {
+                throw new Error("Add checklist tasks before approval.");
+            }
+
+            const price = Number(jobSnapshot.data().price);
+
+            if (!Number.isFinite(price) || price < 0) {
+                throw new Error("Set a valid job price first.");
+            }
+
+            const confirmed = confirm(
+                "Has the customer agreed to these " +
+                tasks.length +
+                " checklist items and the $" +
+                price.toFixed(2) +
+                " price? Only confirm if they actually agreed."
+            );
+
+            if (!confirmed) return;
+
+            await fs.runTransaction(async transaction => {
+
+                const latest = await transaction.get(jobRef);
+
+                if (!latest.exists) {
+                    throw new Error("Job no longer exists.");
+                }
+
+                if (latest.data().scopeApproval?.approved) {
+                    throw new Error("Scope already approved.");
+                }
+
+                transaction.update(jobRef, {
+                    scopeApproval: {
+                        approved: true,
+                        agreedPrice: price,
+                        tasks,
+                        recordedBy: currentUser.uid,
+                        recordedAt:
+                            firebase.firestore.FieldValue.serverTimestamp()
+                    }
+                });
+
+            });
+
+            await loadJobScopeApproval(jobId);
+
+        } catch (error) {
+
+            alert("Approval failed: " + error.message);
+
+        } finally {
+
+            button.disabled = false;
+
+        }
+
+    });
+    // =========================================
+// JOB PAYMENT TRACKING
+// =========================================
+
+async function loadJobPaymentSummary(jobId) {
+
+    const summary = document.getElementById("jobPaymentSummary");
+
+    summary.textContent = "Loading...";
+
+    try {
+
+        const snapshot = await fs.collection("jobs").doc(jobId).get();
+
+        if (activeProfileJobId !== jobId) return;
+
+        if (!snapshot.exists) {
+            throw new Error("Job not found.");
+        }
+
+        const job = snapshot.data();
+
+        const price = Number(job.price || 0);
+        const received = Number(job.paymentReceived || 0);
+
+        const balance = Math.max(0, price - received);
+
+        summary.textContent =
+            "Job Total: $" + price.toFixed(2) +
+            " | Received: $" + received.toFixed(2) +
+            " | Remaining: $" + balance.toFixed(2);
+
+    } catch (error) {
+
+        summary.textContent =
+            "Unable to load payment information: " + error.message;
+
+    }
+}
+
+document.getElementById("recordJobPayment")
+    .addEventListener("click", async () => {
+
+        const jobId = activeProfileJobId;
+
+        if (!jobId || !currentUser || !currentEmployee) return;
+
+        const amount = Number(
+            document.getElementById("paymentAmount").value
+        );
+
+        const method = document.getElementById("paymentMethod").value;
+
+        const status = document.getElementById("paymentRecordStatus");
+
+        if (!Number.isFinite(amount) || amount <= 0) {
+            status.textContent = "Enter a valid payment amount.";
+            return;
+        }
+
+        const cents = Math.round(amount * 100);
+
+        if (!Number.isSafeInteger(cents) || cents <= 0) {
+            status.textContent = "Enter a valid payment amount.";
+            return;
+        }
+
+        if (!confirm(
+            "Have you verified receiving $" +
+            (cents / 100).toFixed(2) +
+            " through " + method + "?"
+        )) return;
+
+        const button = document.getElementById("recordJobPayment");
+        button.disabled = true;
+
+        try {
+
+            const jobRef = fs.collection("jobs").doc(jobId);
+
+            await fs.runTransaction(async transaction => {
+
+                const snapshot = await transaction.get(jobRef);
+
+                if (!snapshot.exists) {
+                    throw new Error("Job not found.");
+                }
+
+                const job = snapshot.data();
+
+                const priceCents = Math.round(
+                    Number(job.price || 0) * 100
+                );
+
+                const receivedCents = Math.round(
+                    Number(job.paymentReceived || 0) * 100
+                );
+
+                if (!Number.isSafeInteger(priceCents) ||
+                    !Number.isSafeInteger(receivedCents)) {
+                    throw new Error("Invalid stored payment amounts.");
+                }
+
+                const newReceived = receivedCents + cents;
+
+                if (newReceived > priceCents) {
+                    throw new Error(
+                        "Payment exceeds the job balance."
+                    );
+                }
+
+                transaction.update(jobRef, {
+                    paymentReceived: newReceived / 100,
+                    paymentStatus:
+                        newReceived >= priceCents ? "paid" : "partial",
+                    lastPaymentMethod: method,
+                    lastPaymentAmount: cents / 100,
+                    lastPaymentAt:
+                        firebase.firestore.FieldValue.serverTimestamp(),
+                    lastPaymentRecordedBy: currentUser.uid
+                });
+
+            });
+
+            status.textContent = "✅ Payment recorded.";
+
+            document.getElementById("paymentAmount").value = "";
+
+            await loadJobPaymentSummary(jobId);
+
+        } catch (error) {
+
+            status.textContent =
+                "Payment recording failed: " + error.message;
+
+        } finally {
+
+            button.disabled = false;
+
+        }
+
     });

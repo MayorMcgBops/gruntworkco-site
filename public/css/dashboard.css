@@ -1333,3 +1333,49 @@ html {
         min-height: 200px;
     }
 }
+
+/* =========================================
+   ROUND 3: APPROVALS AND PAYMENTS
+========================================= */
+
+#scopeApprovalStatus,
+#jobPaymentSummary {
+    padding: 14px;
+    border-radius: 10px;
+    background: #e2f3e7;
+    color: #163b27;
+    font-weight: 700;
+    line-height: 1.6;
+}
+
+#scopeApprovalDetails ul {
+    padding-left: 22px;
+    line-height: 1.8;
+}
+
+#paymentRecordStatus {
+    font-size: 14px;
+    color: #166534;
+    margin-top: 12px;
+}
+
+@media (max-width: 700px) {
+
+    #approveJobScope,
+    #recordJobPayment {
+        width: 100%;
+        min-height: 52px;
+    }
+
+    #paymentAmount,
+    #paymentMethod {
+        font-size: 16px;
+        min-height: 48px;
+        margin-top: 8px;
+        margin-bottom: 14px;
+    }
+
+    #scopeApprovalDetails {
+        overflow-wrap: anywhere;
+    }
+}
