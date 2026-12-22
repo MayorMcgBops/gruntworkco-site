@@ -506,7 +506,19 @@
                     <p class="status-text">Decisions are owner-recorded after customer confirmation; they do not change the invoice automatically.</p>
 
                 </section>
-                  <section class="profile-section" aria-labelledby="checklistHeading">
+                  <section class="profile-section gwc-approval-links" aria-labelledby="gwcApprovalLinksHeading">
+<h3 id="gwcApprovalLinksHeading">Customer Approval Links</h3>
+<p>Create a one-time approval link that expires in 72 hours. Send it only to the intended customer.</p>
+<button type="button" id="gwcGenerateScopeLink" class="btn-primary">Generate Scope Approval Link</button>
+<label for="gwcChangeLinkSelect">Pending additional work</label>
+<select id="gwcChangeLinkSelect"><option value="">Select pending additional work</option></select>
+<button type="button" id="gwcGenerateChangeLink" class="btn-primary">Generate Change Approval Link</button>
+<label for="gwcApprovalLinkOutput">Approval link</label>
+<input id="gwcApprovalLinkOutput" type="text" readonly aria-label="Customer approval link">
+<button type="button" id="gwcCopyApprovalLink" class="btn-primary">Copy Approval Link</button>
+<p id="gwcApprovalLinkStatus" role="status" aria-live="polite"></p>
+</section>
+<section class="profile-section" aria-labelledby="checklistHeading">
                     <h3 id="checklistHeading">Job Checklist</h3>
                     <p>Agree on the scope before starting. Photos and customer approval come in later upgrades.</p>
                     <p id="checklistStatus" class="status-text" role="status" aria-live="polite"></p>

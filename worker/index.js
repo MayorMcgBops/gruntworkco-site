@@ -101,17 +101,6 @@ async function getGoogleAccessToken(env) {
     }
 
     const result = await response.json();
-    console.log("Turnstile verification result:", {
-        success: result.success,
-        errorCodes: result["error-codes"] || [],
-        hostname: result.hostname || null
-    });
-    if (!result.success) {
-    console.error("Turnstile verification failed:", {
-        errorCodes: result["error-codes"] || [],
-        hostname: result.hostname || null
-    });
-}
     return result.access_token;
 }
 
@@ -381,10 +370,125 @@ async function saveApplication(application, env) {
     return response.json();
 }
 
+// Round 11: customer approval endpoints. Links are bearer credentials.
+const FS_BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
+function docValue(v) {
+    if (!v) return null;
+    if ('stringValue' in v) return v.stringValue;
+    if ('integerValue' in v) return Number(v.integerValue);
+    if ('doubleValue' in v) return Number(v.doubleValue);
+    if ('booleanValue' in v) return v.booleanValue;
+    if ('timestampValue' in v) return v.timestampValue;
+    if ('arrayValue' in v) return (v.arrayValue.values || []).map(docValue);
+    if ('mapValue' in v) return Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k,x])=>[k,docValue(x)]));
+    return null;
+}
+function firestoreFields(data) {
+    const out = {};
+    for (const [k,v] of Object.entries(data)) {
+        if (typeof v === 'string') out[k] = {stringValue:v};
+        else if (typeof v === 'boolean') out[k] = {booleanValue:v};
+        else if (Number.isInteger(v)) out[k] = {integerValue:String(v)};
+        else if (typeof v === 'number') out[k] = {doubleValue:v};
+        else if (Array.isArray(v)) out[k] = {arrayValue:{values:v.map(x=>({mapValue:{fields:firestoreFields(x)}}))}};
+    }
+    return out;
+}
+function unpack(doc) { return Object.fromEntries(Object.entries(doc.fields || {}).map(([k,v])=>[k,docValue(v)])); }
+function approvalAuth(accessToken) { return {Authorization:`Bearer ${accessToken}`,'Content-Type':'application/json'}; }
+async function readFirestore(path, accessToken) {
+    const res = await fetch(`${FS_BASE}/${path}`, {headers:approvalAuth(accessToken),cache:'no-store'});
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`Firestore read ${res.status}`);
+    return res.json();
+}
+async function hashApprovalToken(token) {
+    const hash = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
+    return [...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('');
+}
+function validApprovalInput(jobId,token) {
+    return /^[A-Za-z0-9_-]{1,180}$/.test(jobId) && /^[A-Za-z0-9_-]{40,100}$/.test(token);
+}
+function escapeApprovalHtml(v) { return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+async function getApproval(jobId,token,accessToken) {
+    if (!validApprovalInput(jobId,token)) return null;
+    const hash = await hashApprovalToken(token);
+    const path = `jobs/${encodeURIComponent(jobId)}/approvalLinks/${hash}`;
+    const raw = await readFirestore(path,accessToken);
+    if (!raw) return null;
+    const data = unpack(raw);
+    if (data.jobId !== jobId || !['scope','change'].includes(data.kind)) return null;
+    return {raw,data,path};
+}
+function approvalPage(item,jobId) {
+    const {data} = item;
+    const pending = data.status === 'pending' && Date.now() < Date.parse(data.expiresAt);
+    const title = data.kind === 'scope' ? 'Job scope approval' : 'Additional work approval';
+    const rows = data.kind === 'scope' ? (Array.isArray(data.tasks) ? data.tasks.map(t=>`<li>${escapeApprovalHtml(t.title || '')}${t.description ? ': '+escapeApprovalHtml(t.description) : ''}</li>`).join('') : '') : `<p>${escapeApprovalHtml(data.description || '')}</p>`;
+    const dollars = (Number(data.priceCents)/100).toFixed(2);
+    const controls = pending ? `<button id="yes">Approve</button><button id="no" class="secondary">Decline</button>` : `<p>This request is ${escapeApprovalHtml(data.status === 'pending' ? 'expired' : data.status)}.</p>`;
+    return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>${title} | GruntWorkCo</title><style>body{font-family:system-ui;background:#eff5f0;color:#173b29;margin:0;padding:24px}.box{max-width:580px;margin:7vh auto;background:white;padding:28px;border-radius:16px;box-shadow:0 8px 25px #153c2422}button{background:#176a40;color:white;border:0;border-radius:10px;padding:15px 22px;margin:10px 8px 0 0;font-size:17px;cursor:pointer}.secondary{background:#e6ece8;color:#183b29}li{margin:10px 0}#result{font-weight:600}</style></head><body><main class="box"><h1>GruntWorkCo</h1><h2>${title}</h2><p>${escapeApprovalHtml(data.title || '')}</p><ul>${rows}</ul><h3>Proposed price: $${escapeApprovalHtml(dollars)}</h3><p>Review all details before deciding. Your decision will be recorded.</p>${controls}<p id="result" role="status"></p></main><script>const buttons=[document.getElementById('yes'),document.getElementById('no')];async function decide(decision){if(!confirm('Record your '+decision+' decision?'))return;buttons.forEach(b=>b.disabled=true);try{const q=new URLSearchParams(location.search);const r=await fetch('/api/approval/decide',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jobId:q.get('jobId'),token:q.get('token'),decision})});const data=await r.json();if(!r.ok)throw Error(data.error||'Unable to record decision');document.getElementById('result').textContent='Your decision was recorded. Thank you!';}catch(e){document.getElementById('result').textContent=e.message;buttons.forEach(b=>b.disabled=false)}}if(buttons[0]){buttons[0].onclick=()=>decide('approved');buttons[1].onclick=()=>decide('declined')}</script></body></html>`,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"}});
+}
+async function approvalHandler(request,env,url) {
+    if (request.method === 'GET' && url.pathname === '/approve') {
+        const jobId = url.searchParams.get('jobId') || '';
+        const token = url.searchParams.get('token') || '';
+        if (!validApprovalInput(jobId,token)) return json({error:'Invalid link'},400);
+        const accessToken = await getGoogleAccessToken(env);
+        const item = await getApproval(jobId,token,accessToken);
+        if (!item) return json({error:'Approval link not found'},404);
+        return approvalPage(item,jobId);
+    }
+    if (request.method !== 'POST') return json({error:'Method not allowed'},405);
+    if (!request.headers.get('content-type')?.startsWith('application/json')) return json({error:'JSON required'},415);
+    const text = await request.text();
+    if (text.length > 2000) return json({error:'Request too large'},413);
+    let input; try { input=JSON.parse(text); } catch {return json({error:'Invalid request'},400);}
+    const {jobId,token,decision} = input || {};
+    if (!validApprovalInput(jobId,token) || !['approved','declined'].includes(decision)) return json({error:'Invalid decision'},400);
+    const accessToken = await getGoogleAccessToken(env);
+    const item = await getApproval(jobId,token,accessToken);
+    if (!item) return json({error:'Approval not found'},404);
+    const {data,raw,path} = item;
+    if (data.status !== 'pending' || !(Date.now() < Date.parse(data.expiresAt))) return json({error:'Link expired or already used'},409);
+    const jobPath = `jobs/${encodeURIComponent(jobId)}`;
+    const jobDoc = await readFirestore(jobPath,accessToken);
+    if (!jobDoc) return json({error:'Job unavailable'},409);
+    const job = unpack(jobDoc);
+    const writes = [];
+    const now = new Date().toISOString();
+    if (data.kind === 'scope') {
+        if (job.scopeApproval?.approved || Math.round(Number(job.price)*100) !== data.priceCents) return json({error:'Job changed. Request a new link.'},409);
+        const checklistResponse = await fetch(`${FS_BASE}/${jobPath}/checklist?pageSize=300`,{headers:approvalAuth(accessToken)});
+        if (!checklistResponse.ok) return json({error:'Unable to verify scope'},409);
+        const checklist = await checklistResponse.json();
+        const actual = (checklist.documents || []).map(d=>({id:d.name.split('/').pop(),title:unpack(d).title || '',description:unpack(d).description || ''})).sort((a,b)=>a.id.localeCompare(b.id));
+        const expected = (data.tasks || []).map(t=>({id:t.id,title:t.title,description:t.description})).sort((a,b)=>a.id.localeCompare(b.id));
+        if (actual.length !== expected.length || JSON.stringify(actual)!==JSON.stringify(expected)) return json({error:'Scope changed. Request a new link.'},409);
+        if (decision === 'approved') writes.push({update:{name:jobDoc.name,fields:{scopeApproval:{mapValue:{fields:firestoreFields({approved:true,agreedPrice:Number(job.price),tasks:data.tasks,approvalMethod:'customer-link',approvedAt:now,approvalLinkId:path.split('/').pop()})}}}},updateMask:{fieldPaths:['scopeApproval']},currentDocument:{updateTime:jobDoc.updateTime}});
+    } else {
+        const changeId = data.changeId;
+        if (!/^[A-Za-z0-9_-]{1,180}$/.test(changeId)) return json({error:'Invalid proposal'},409);
+        const changeDoc = await readFirestore(`${jobPath}/changeRequests/${changeId}`,accessToken);
+        if (!changeDoc) return json({error:'Proposal unavailable'},409);
+        const change = unpack(changeDoc);
+        if (change.status !== 'pending' || change.title !== data.title || change.description !== data.description || change.priceCents !== data.priceCents) return json({error:'Proposal changed. Request a new link.'},409);
+        writes.push({update:{name:changeDoc.name,fields:firestoreFields({status:decision,approvalMethod:'customer-link',decidedBy:'customer-link',decidedAt:now})},updateMask:{fieldPaths:['status','approvalMethod','decidedBy','decidedAt']},currentDocument:{updateTime:changeDoc.updateTime}});
+    }
+    writes.push({update:{name:raw.name,fields:firestoreFields({status:decision,decidedAt:now})},updateMask:{fieldPaths:['status','decidedAt']},currentDocument:{updateTime:raw.updateTime}});
+    const result = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents:commit`,{method:'POST',headers:approvalAuth(accessToken),body:JSON.stringify({writes})});
+    if (!result.ok) return json({error:'Approval changed or could not be saved. Please contact GruntWorkCo.'},409);
+    return json({success:true});
+}
+
 export default {
     async fetch(request, env) {
         const url = new URL(request.url);
 
+        if (url.pathname === "/approve" || url.pathname === "/api/approval/decide") {
+            try { return await approvalHandler(request,env,url); }
+            catch (error) { console.error("Approval request failed",error.message); return json({error:"Approval service temporarily unavailable"},500); }
+        }
         if (url.pathname !== "/api/snow-application") {
             return env.ASSETS.fetch(request);
         }

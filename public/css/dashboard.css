@@ -1570,3 +1570,9 @@ html {
 
 /* Round 10: message review */
 .gwc-message-hint { margin: 8px 0 12px; padding: 10px 12px; background: #edf7f0; color: #1b5032; border-radius: 9px; font-size: 0.9rem; line-height: 1.5; }
+
+/* Round 11 approval links */
+.gwc-approval-links { display:flex; flex-direction:column; gap:12px; }
+.gwc-approval-links button {min-height:48px; border-radius:10px; cursor:pointer;}
+.gwc-approval-links input,.gwc-approval-links select {width:100%;max-width:100%;box-sizing:border-box;padding:12px;border:1px solid #a9c5b4;border-radius:9px;font-size:16px;}
+.gwc-approval-links #gwcApprovalLinkStatus {padding:10px;background:#eef7f0;color:#164b2c;border-radius:8px;overflow-wrap:anywhere;}

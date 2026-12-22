@@ -1408,6 +1408,11 @@ function openJobProfile(jobId) {
     loadJobPaymentHistory(jobId);
     loadJobPaymentCorrections(jobId);
     loadJobChangeRequests(jobId);
+    gwcLoadPendingChangeLinks(jobId);
+    const approvalLinkBox = document.getElementById('gwcApprovalLinkOutput');
+    if (approvalLinkBox) approvalLinkBox.value = '';
+    const approvalLinkStatus = document.getElementById('gwcApprovalLinkStatus');
+    if (approvalLinkStatus) approvalLinkStatus.textContent = '';
     const msgArea = document.getElementById("gwcJobMessage");
     msgArea.replaceChildren();
     if (customer) msgArea.appendChild(gwcMessageButton(customer, "general"));
@@ -3500,3 +3505,76 @@ async function loadJobPaymentCorrections(jobId) {
     document.querySelectorAll("[data-gwc-message]").forEach(el => el.addEventListener("click", () => setTimeout(refresh, 0)));
     refresh();
 })();
+
+// Round 11: owner-only creation of expiring customer approval links.
+async function gwcCreateApprovalLink(kind) {
+    const jobId = activeProfileJobId;
+    const message = document.getElementById('gwcApprovalLinkStatus');
+    const button = document.getElementById(kind === 'scope' ? 'gwcGenerateScopeLink' : 'gwcGenerateChangeLink');
+    if (!jobId || !currentUser) { message.textContent='Open a job first.'; return; }
+    button.disabled = true;
+    message.textContent = 'Preparing approval link...';
+    try {
+        const jobRef = fs.collection('jobs').doc(jobId);
+        const jobSnap = await jobRef.get();
+        if (!jobSnap.exists) throw Error('Job not found.');
+        const job = jobSnap.data();
+        const details = {
+            jobId, kind, status:'pending',
+            createdAt:firebase.firestore.FieldValue.serverTimestamp(),
+            createdBy:currentUser.uid,
+            expiresAt:new Date(Date.now() + 72*60*60*1000).toISOString()
+        };
+        if (kind === 'scope') {
+            if (job.scopeApproval?.approved) throw Error('This job scope is already approved.');
+            const snap = await jobRef.collection('checklist').get();
+            details.tasks = snap.docs.map(d=>({id:d.id,title:d.data().title || '',description:d.data().description || ''}));
+            if (!details.tasks.length) throw Error('Add checklist tasks before requesting approval.');
+            details.title = job.title || 'Job scope';
+            details.description = '';
+            details.priceCents = Math.round(Number(job.price)*100);
+        } else {
+            const select = document.getElementById('gwcChangeLinkSelect');
+            if (!select.value) throw Error('Select a pending change request.');
+            const snap = await jobRef.collection('changeRequests').doc(select.value).get();
+            if (!snap.exists || snap.data().status !== 'pending') throw Error('Change request is no longer pending.');
+            details.changeId = snap.id;
+            details.title = snap.data().title;
+            details.description = snap.data().description || '';
+            details.priceCents = snap.data().priceCents;
+        }
+        if (!Number.isSafeInteger(details.priceCents) || details.priceCents < 0) throw Error('Invalid price.');
+        const random = new Uint8Array(32);
+        crypto.getRandomValues(random);
+        const token = btoa(String.fromCharCode(...random)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+        const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
+        const hash = [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');
+        await jobRef.collection('approvalLinks').doc(hash).set(details);
+        const url = new URL('/approve',window.location.origin);
+        url.searchParams.set('jobId',jobId);
+        url.searchParams.set('token',token);
+        const link = url.toString();
+        const output = document.getElementById('gwcApprovalLinkOutput');
+        output.value = link;
+        message.textContent = 'Link created. Copy and send it to the customer. It expires in 72 hours. Anyone with the link can decide.';
+    } catch(error) { message.textContent = 'Unable to create link: ' + error.message; }
+    finally { button.disabled = false; }
+}
+async function gwcLoadPendingChangeLinks(jobId) {
+    const select = document.getElementById('gwcChangeLinkSelect');
+    if (!select) return;
+    select.replaceChildren(new Option('Select pending additional work',''));
+    try {
+        const snap = await fs.collection('jobs').doc(jobId).collection('changeRequests').get();
+        if (activeProfileJobId !== jobId) return;
+        snap.docs.filter(d=>d.data().status==='pending').forEach(d=>select.add(new Option(`${d.data().title} ($${(d.data().priceCents/100).toFixed(2)})`,d.id)));
+    } catch(error) { document.getElementById('gwcApprovalLinkStatus').textContent = 'Unable to load change requests: '+error.message; }
+}
+document.getElementById('gwcGenerateScopeLink')?.addEventListener('click',()=>gwcCreateApprovalLink('scope'));
+document.getElementById('gwcGenerateChangeLink')?.addEventListener('click',()=>gwcCreateApprovalLink('change'));
+document.getElementById('gwcCopyApprovalLink')?.addEventListener('click',async()=>{
+    const input = document.getElementById('gwcApprovalLinkOutput');
+    if (!input.value) return;
+    try { await navigator.clipboard.writeText(input.value); document.getElementById('gwcApprovalLinkStatus').textContent='Link copied. Send it to the intended customer.'; }
+    catch { input.select(); document.getElementById('gwcApprovalLinkStatus').textContent='Select and copy the link manually.'; }
+});
