@@ -3193,8 +3193,8 @@ async function loadJobChangeRequests(jobId) {
             if (request.status === "pending") {
                 const method = document.createElement("select");
                 [["text", "Text"], ["phone", "Phone"], ["email", "Email"], ["in-person", "In person"]].forEach(([v,t]) => method.add(new Option(t,v)));
-                const approve = document.createElement("button"); approve.type = "button"; approve.textContent = "Record customer approval";
-                const decline = document.createElement("button"); decline.type = "button"; decline.textContent = "Decline request";
+                const approve = document.createElement("button"); approve.type = "button"; approve.className = "gwc-action-btn"; approve.textContent = "Record customer approval";
+                const decline = document.createElement("button"); decline.type = "button"; decline.className = "gwc-action-btn gwc-action-secondary"; decline.textContent = "Decline request";
                 const save = async (decision) => {
                     if (!confirm("Confirm the customer has actually " + (decision === "approved" ? "approved" : "declined") + " this change?")) return;
                     approve.disabled = decline.disabled = true;
@@ -3227,7 +3227,7 @@ async function loadJobChangeRequests(jobId) {
 // Round 5/6: shared, editable SMS composer (never sends automatically).
 function gwcMessageButton(record, kind, estimate) {
     const b = document.createElement("button"); b.type = "button";
-    b.textContent = "Message customer";
+    b.textContent = "Message customer"; b.className = "gwc-action-btn";
     b.addEventListener("click", () => {
         const name = record.name || "there";
         const price = record.approvedPrice ?? estimate;
@@ -3244,18 +3244,18 @@ function gwcSmsLink(phone, body) {
     const cleaned = phone.replace(/[^\d+]/g, "");
     return "sms:" + encodeURIComponent(cleaned) + "?body=" + encodeURIComponent(body);
 }
-document.getElementById("gwcMessageClose").addEventListener("click", () => document.getElementById("gwcMessageDialog").hidden = true);
-document.getElementById("gwcMessageCopy").addEventListener("click", async () => {
+document.getElementById("gwcMessageClose")?.addEventListener("click", () => document.getElementById("gwcMessageDialog").hidden = true);
+document.getElementById("gwcMessageCopy")?.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(document.getElementById("gwcMessageBody").value); alert("Message copied."); }
     catch(e) { alert("Copy unavailable; select and copy the message manually."); }
 });
-document.getElementById("gwcMessageOpen").addEventListener("click", () => {
+document.getElementById("gwcMessageOpen")?.addEventListener("click", () => {
     const phone = document.getElementById("gwcMessagePhone").value;
     if (!phone.trim()) { alert("Add a phone number first."); return; }
     window.location.href = gwcSmsLink(phone, document.getElementById("gwcMessageBody").value);
 });
 // Payment correction requests are audit-only; no balance change occurs here.
-document.getElementById("gwcCorrectionForm").addEventListener("submit", async e => {
+document.getElementById("gwcCorrectionForm")?.addEventListener("submit", async e => {
     e.preventDefault();
     const jobId = activeProfileJobId;
     if (!jobId) return;

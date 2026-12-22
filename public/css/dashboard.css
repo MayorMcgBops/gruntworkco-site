@@ -1465,3 +1465,23 @@ html {
 .gwc-message-panel input,.gwc-message-panel textarea,.gwc-upgrade-form input,.gwc-upgrade-form textarea {display:block; width:100%; box-sizing:border-box; padding:10px;}
 .gwc-message-actions {display:flex; flex-wrap:wrap; gap:8px;}
 .gwc-upgrade-form {border-top:1px solid #ddd; padding-top:14px; margin-top:18px;}
+
+/* Unified GruntWorkCo action buttons */
+.gwc-action-btn, #gwcMessageCopy, #gwcMessageOpen, #gwcMessageClose,
+#gwcCorrectionForm button, #changeRequestList button {
+  appearance:none; display:inline-flex; justify-content:center; align-items:center;
+  min-height:44px; padding:10px 16px; margin:6px 6px 6px 0;
+  border:1px solid #236c44; border-radius:10px;
+  background:#236c44; color:#fff; font:inherit; font-weight:650;
+  line-height:1.25; cursor:pointer; transition:background .15s ease, transform .15s ease;
+}
+.gwc-action-btn:hover, #gwcMessageCopy:hover, #gwcMessageOpen:hover,
+#gwcCorrectionForm button:hover, #changeRequestList button:hover {background:#185331;}
+.gwc-action-secondary, #gwcMessageClose {background:#fff !important; color:#205e3d !important; border-color:#9bbda9 !important;}
+.gwc-action-btn:focus-visible, #gwcMessageCopy:focus-visible, #gwcMessageOpen:focus-visible,
+#gwcMessageClose:focus-visible, #changeRequestList button:focus-visible {outline:3px solid #f2b84b; outline-offset:2px;}
+.gwc-action-btn:disabled, #changeRequestList button:disabled {opacity:.55; cursor:wait;}
+#changeRequestList select {min-height:44px; padding:8px; border-radius:8px; border:1px solid #9bbda9;}
+.gwc-message-panel .gwc-message-actions {display:flex; gap:8px; flex-wrap:wrap;}
+.gwc-message-panel .gwc-message-actions button {margin:0;}
+@media(max-width:600px){.gwc-message-panel .gwc-message-actions button {flex:1 1 100%;} .gwc-action-btn {max-width:100%;}}
