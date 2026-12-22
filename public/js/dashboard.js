@@ -2170,9 +2170,21 @@ function subscribeJobChecklist(jobId) {
                     const label = document.createElement("label");
                     label.textContent = labelText;
 
-                    const input = document.createElement("input");
-                    input.type = "file";
-                    input.accept = "image/*";
+                    // Choose existing photo
+                    const galleryInput = document.createElement("input");
+                    galleryInput.type = "file";
+                    galleryInput.accept = "image/*";
+
+                    // Take new photo
+                    const cameraInput = document.createElement("input");
+                    cameraInput.type = "file";
+                    cameraInput.accept = "image/*";
+                    cameraInput.setAttribute("capture", "environment");
+                    cameraInput.style.display = "none";
+
+                    const cameraButton = document.createElement("button");
+                    cameraButton.type = "button";
+                    cameraButton.textContent = "📷 Take Photo";
 
                     const preview = document.createElement("img");
                     preview.hidden = true;
@@ -2183,21 +2195,17 @@ function subscribeJobChecklist(jobId) {
 
                     let previewURL = null;
 
-                    input.addEventListener("change", () => {
-
-                        const file = input.files?.[0];
+                    function handlePhoto(file) {
 
                         if (!file) return;
 
                         if (!file.type.startsWith("image/")) {
                             checklistMessage("Please select an image.");
-                            input.value = "";
                             return;
                         }
 
                         if (file.size > 15 * 1024 * 1024) {
                             checklistMessage("Please choose an image smaller than 15 MB.");
-                            input.value = "";
                             return;
                         }
 
@@ -2211,11 +2219,29 @@ function subscribeJobChecklist(jobId) {
                         preview.hidden = false;
 
                         checklistMessage(
-                            labelText + " selected. Keep the original in Photos."
+                            labelText + " ready for preview."
                         );
+                    }
+
+                    galleryInput.addEventListener("change", () => {
+                        handlePhoto(galleryInput.files?.[0]);
                     });
 
-                    wrapper.append(label, input, preview);
+                    cameraInput.addEventListener("change", () => {
+                        handlePhoto(cameraInput.files?.[0]);
+                    });
+
+                    cameraButton.addEventListener("click", () => {
+                        cameraInput.click();
+                    });
+
+                    wrapper.append(
+                        label,
+                        galleryInput,
+                        cameraButton,
+                        cameraInput,
+                        preview
+                    );
 
                     return wrapper;
                 }

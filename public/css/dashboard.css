@@ -1033,3 +1033,24 @@ html {
         width: 100%;
     }
 }
+
+
+/* Checklist camera button */
+
+.photo-picker button {
+    display: block;
+    width: 100%;
+    margin-top: 10px;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    background: #16794b;
+    color: white;
+    font-weight: 600;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.photo-picker button:active {
+    background: #105b38;
+}
