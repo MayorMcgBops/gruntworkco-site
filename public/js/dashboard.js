@@ -1262,7 +1262,25 @@ function initializeJobForm() {
             notes: document.getElementById("jobNotes").value.trim(),
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         };
+        // Protect payment information on existing jobs.
+        if (editingJobId) {
 
+            const existingJob = jobs.find(
+                job => job.id === editingJobId
+            );
+
+            if (existingJob) {
+
+                // Payment status is controlled by payment records.
+                delete jobData.paymentStatus;
+
+                // Approved prices cannot be changed directly.
+                if (existingJob.scopeApproval?.approved) {
+                    delete jobData.price;
+                }
+
+            }
+        }
         saveButton.disabled = true;
         saveButton.textContent = "Saving...";
 
@@ -1305,6 +1323,7 @@ function editJob(id) {
     document.getElementById("jobPrice").value = job.price ?? 0;
     document.getElementById("jobPaymentStatus").value =
         job.paymentStatus || "unpaid";
+    document.getElementById("jobPaymentStatus").disabled = true;
     document.getElementById("jobNotes").value = job.notes || "";
 
     document.getElementById("jobFormTitle").textContent = "Edit Job";
@@ -1323,6 +1342,7 @@ function resetJobForm() {
     document.getElementById("jobFormTitle").textContent = "Create Job";
     document.getElementById("saveJobBtn").textContent = "Save Job";
     document.getElementById("cancelJobEdit").hidden = true;
+    document.getElementById("jobPaymentStatus").disabled = false;
 }
 
 // =====================================================
@@ -1379,6 +1399,8 @@ function openJobProfile(jobId) {
     subscribeJobChecklist(jobId);
     loadJobScopeApproval(jobId);
     loadJobPaymentSummary(jobId);
+    loadJobPaymentHistory(jobId);
+    loadJobChangeRequests(jobId);
 }
 
 function closeJobProfile() {
@@ -2073,6 +2095,29 @@ function initializeJobChecklist() {
         if (!title || title.length > 120 || description.length > 1000) return;
         const button = document.getElementById("checklistAddButton");
         button.disabled = true;
+
+        try {
+            const jobSnapshot = await fs
+                .collection("jobs")
+                .doc(jobId)
+                .get();
+
+            if (!jobSnapshot.exists) {
+                throw new Error("Job not found.");
+            }
+
+            if (jobSnapshot.data()?.scopeApproval?.approved) {
+                checklistMessage(
+                    "This job's scope is approved. New work requires a change request."
+                );
+                return;
+            }
+        } catch (error) {
+            checklistMessage("Cannot verify job scope: " + error.message);
+            return;
+        } finally {
+            button.disabled = false;
+        }
         try {
             await fs.collection("jobs").doc(jobId).collection("checklist").add({
                 title, description, status: "todo", notes: "",
@@ -2619,7 +2664,7 @@ async function loadJobScopeApproval(jobId) {
         const approval = snapshot.data()?.scopeApproval;
 
         if (approval?.approved) {
-
+            document.getElementById("checklistAddForm").hidden = true;
             status.textContent = "✅ Customer approval recorded";
             button.hidden = true;
 
@@ -2643,10 +2688,15 @@ async function loadJobScopeApproval(jobId) {
                 list.appendChild(item);
             });
 
-            details.append(price, count, list);
+            const method = document.createElement("p");
+            method.textContent =
+                "Approval method: " +
+                (approval.approvalMethod || "Not recorded");
+
+            details.append(price, method, count, list);
 
         } else {
-
+            document.getElementById("checklistAddForm").hidden = false;
             status.textContent = "⏳ Customer approval not recorded";
             button.hidden = false;
 
@@ -2696,7 +2746,8 @@ document.getElementById("approveJobScope")
             if (!tasks.length) {
                 throw new Error("Add checklist tasks before approval.");
             }
-
+            const approvalMethod =
+                document.getElementById("scopeApprovalMethod").value;
             const price = Number(jobSnapshot.data().price);
 
             if (!Number.isFinite(price) || price < 0) {
@@ -2730,6 +2781,7 @@ document.getElementById("approveJobScope")
                         approved: true,
                         agreedPrice: price,
                         tasks,
+                        approvalMethod: approvalMethod,
                         recordedBy: currentUser.uid,
                         recordedAt:
                             firebase.firestore.FieldValue.serverTimestamp()
@@ -2790,12 +2842,12 @@ async function loadJobPaymentSummary(jobId) {
 
     }
 }
-
+let paymentSubmissionInProgress = false;
 document.getElementById("recordJobPayment")
     .addEventListener("click", async () => {
 
         const jobId = activeProfileJobId;
-
+        if (paymentSubmissionInProgress) return;
         if (!jobId || !currentUser || !currentEmployee) return;
 
         const amount = Number(
@@ -2825,7 +2877,10 @@ document.getElementById("recordJobPayment")
         )) return;
 
         const button = document.getElementById("recordJobPayment");
+
+        paymentSubmissionInProgress = true;
         button.disabled = true;
+        button.textContent = "Recording Payment...";
 
         try {
 
@@ -2861,7 +2916,18 @@ document.getElementById("recordJobPayment")
                         "Payment exceeds the job balance."
                     );
                 }
+                const paymentRef = jobRef
+                    .collection("payments")
+                    .doc();
 
+                transaction.set(paymentRef, {
+                    amountCents: cents,
+                    method: method,
+                    status: "received",
+                    recordedBy: currentUser.uid,
+                    recordedAt:
+                        firebase.firestore.FieldValue.serverTimestamp()
+                });
                 transaction.update(jobRef, {
                     paymentReceived: newReceived / 100,
                     paymentStatus:
@@ -2880,7 +2946,7 @@ document.getElementById("recordJobPayment")
             document.getElementById("paymentAmount").value = "";
 
             await loadJobPaymentSummary(jobId);
-
+            await loadJobPaymentHistory(jobId);
         } catch (error) {
 
             status.textContent =
@@ -2888,8 +2954,230 @@ document.getElementById("recordJobPayment")
 
         } finally {
 
+            paymentSubmissionInProgress = false;
+
             button.disabled = false;
 
+            button.textContent = "Record Received Payment";
         }
 
     });
+    // =========================================
+// JOB PAYMENT HISTORY
+// =========================================
+
+async function loadJobPaymentHistory(jobId) {
+
+    const container = document.getElementById(
+        "jobPaymentHistory"
+    );
+
+    container.textContent = "Loading payments...";
+
+    try {
+
+        const snapshot = await fs
+            .collection("jobs")
+            .doc(jobId)
+            .collection("payments")
+            .get();
+
+        if (activeProfileJobId !== jobId) return;
+
+        container.replaceChildren();
+
+        if (snapshot.empty) {
+            container.textContent =
+                "No individual payments recorded yet.";
+            return;
+        }
+
+        const payments = snapshot.docs
+            .map(doc => ({
+                id: doc.id,
+                ...doc.data()
+            }))
+            .sort((a, b) =>
+                (b.recordedAt?.toMillis?.() || 0) -
+                (a.recordedAt?.toMillis?.() || 0)
+            );
+
+        payments.forEach(payment => {
+
+            const card = document.createElement("div");
+            card.className = "payment-history-card";
+
+            const amount = document.createElement("strong");
+
+            amount.textContent =
+                "$" +
+                (Number(payment.amountCents || 0) / 100)
+                    .toFixed(2);
+
+            const details = document.createElement("p");
+
+            const date = payment.recordedAt?.toDate
+                ? payment.recordedAt.toDate()
+                    .toLocaleDateString()
+                : "Date pending";
+
+            details.textContent =
+                payment.method + " • " +
+                date + " • " +
+                payment.status;
+
+            card.append(amount, details);
+            container.appendChild(card);
+
+        });
+
+    } catch (error) {
+
+        container.textContent =
+            "Unable to load payment history: " +
+            error.message;
+
+    }
+}
+// =========================================
+// GRUNTWORKCO CHANGE REQUESTS
+// =========================================
+
+function changeRequestMessage(message) {
+    document.getElementById("changeRequestStatus")
+        .textContent = message;
+}
+
+document.getElementById("changeRequestForm")
+    .addEventListener("submit", async event => {
+
+        event.preventDefault();
+
+        const jobId = activeProfileJobId;
+
+        if (!jobId || !currentUser || !currentEmployee) {
+            changeRequestMessage("Open a job first.");
+            return;
+        }
+
+        const title = document.getElementById(
+            "changeRequestTitle"
+        ).value.trim();
+
+        const description = document.getElementById(
+            "changeRequestDescription"
+        ).value.trim();
+
+        const rawPrice = document.getElementById(
+            "changeRequestPrice"
+        ).value;
+
+        const price = Number(rawPrice);
+
+        if (
+            !title ||
+            rawPrice === "" ||
+            !Number.isFinite(price) ||
+            price < 0 ||
+            price > 10000 ||
+            !Number.isInteger(price * 100)
+        ) {
+            changeRequestMessage("Enter valid work and pricing.");
+            return;
+        }
+
+        const button = event.submitter;
+        if (button) button.disabled = true;
+
+        try {
+
+            await fs.collection("jobs")
+                .doc(jobId)
+                .collection("changeRequests")
+                .add({
+                    title,
+                    description,
+                    priceCents: Math.round(price * 100),
+                    status: "pending",
+                    createdBy: currentUser.uid,
+                    createdAt:
+                        firebase.firestore.FieldValue.serverTimestamp()
+                });
+
+            event.target.reset();
+
+            changeRequestMessage("Change request saved.");
+
+            await loadJobChangeRequests(jobId);
+
+        } catch (error) {
+
+            changeRequestMessage(
+                "Unable to save: " + error.message
+            );
+
+        } finally {
+            if (button) button.disabled = false;
+        }
+    });
+
+
+async function loadJobChangeRequests(jobId) {
+
+    const container = document.getElementById(
+        "changeRequestList"
+    );
+
+    container.textContent = "Loading change requests...";
+
+    try {
+
+        const snapshot = await fs.collection("jobs")
+            .doc(jobId)
+            .collection("changeRequests")
+            .get();
+
+        if (activeProfileJobId !== jobId) return;
+
+        container.replaceChildren();
+
+        if (snapshot.empty) {
+            container.textContent =
+                "No additional work requests.";
+            return;
+        }
+
+        snapshot.forEach(doc => {
+
+            const request = doc.data();
+
+            const card = document.createElement("div");
+            card.className = "payment-history-card";
+
+            const title = document.createElement("strong");
+            title.textContent = request.title;
+
+            const description = document.createElement("p");
+            description.textContent =
+                request.description || "No description.";
+
+            const price = document.createElement("p");
+            price.textContent =
+                "Additional price: $" +
+                (request.priceCents / 100).toFixed(2);
+
+            const status = document.createElement("p");
+            status.textContent =
+                "Status: " + request.status;
+
+            card.append(title, description, price, status);
+
+            container.appendChild(card);
+        });
+
+    } catch (error) {
+
+        container.textContent =
+            "Unable to load requests: " + error.message;
+    }
+}

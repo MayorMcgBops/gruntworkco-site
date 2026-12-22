@@ -428,7 +428,16 @@
                     </p>
 
                     <div id="scopeApprovalDetails"></div>
+                    <label for="scopeApprovalMethod">
+                        How did the customer approve?
+                    </label>
 
+                    <select id="scopeApprovalMethod">
+                        <option value="text">Text Message</option>
+                        <option value="in-person">In Person</option>
+                        <option value="phone">Phone Call</option>
+                        <option value="email">Email</option>
+                    </select>
                     <button
                         type="button"
                         id="approveJobScope"
@@ -436,6 +445,63 @@
                     >
                         Record Customer Approval
                     </button>
+
+                </section>
+                <!-- CUSTOMER CHANGE REQUESTS -->
+                <section class="profile-section">
+
+                    <h3>📝 Change Requests</h3>
+
+                    <p>
+                        Record additional work separately from
+                        the original approved agreement.
+                    </p>
+
+                    <form id="changeRequestForm">
+
+                        <label for="changeRequestTitle">
+                            Additional Work
+                        </label>
+
+                        <input
+                            id="changeRequestTitle"
+                            maxlength="120"
+                            required
+                            placeholder="e.g. Additional leaf removal"
+                        >
+
+                        <label for="changeRequestDescription">
+                            Description
+                        </label>
+
+                        <textarea
+                            id="changeRequestDescription"
+                            rows="3"
+                            maxlength="1000"
+                        ></textarea>
+
+                        <label for="changeRequestPrice">
+                            Additional Price ($)
+                        </label>
+
+                        <input
+                            id="changeRequestPrice"
+                            type="number"
+                            min="0"
+                            max="10000"
+                            step="0.01"
+                            required
+                        >
+
+                        <button type="submit" class="btn-primary">
+                            Save Change Request
+                        </button>
+
+                    </form>
+
+                    <p id="changeRequestStatus" role="status"></p>
+
+                    <div id="changeRequestList"></div>
 
                 </section>
                   <section class="profile-section" aria-labelledby="checklistHeading">
@@ -490,7 +556,22 @@
                     </button>
 
                     <p id="paymentRecordStatus" role="status"></p>
+                    <div class="payment-history-section">
 
+                        <h4>Payment History</h4>
+
+                        <p class="status-text">
+                            Only verified received payments should be recorded.
+                        </p>
+
+                        <div
+                            id="jobPaymentHistory"
+                            aria-live="polite"
+                        >
+                            No payment history loaded.
+                        </div>
+
+                    </div>
                 </section>
                   <section class="profile-section">
 

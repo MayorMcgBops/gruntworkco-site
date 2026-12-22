@@ -1379,3 +1379,82 @@ html {
         overflow-wrap: anywhere;
     }
 }
+/* =========================================
+   JOB PAYMENT HISTORY
+========================================= */
+
+.payment-history-section {
+    margin-top: 24px;
+    padding-top: 18px;
+    border-top: 1px solid #dce5df;
+}
+
+.payment-history-section h4 {
+    color: #163b27;
+    margin-bottom: 12px;
+}
+
+.payment-history-card {
+    background: white;
+    border: 1px solid #dce5df;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 10px;
+}
+
+.payment-history-card strong {
+    display: block;
+    color: #16794b;
+    font-size: 18px;
+}
+
+.payment-history-card p {
+    margin: 6px 0 0;
+    color: #57665d;
+    font-size: 13px;
+}
+
+@media (max-width: 700px) {
+
+    .payment-history-card {
+        padding: 16px;
+    }
+
+    .payment-history-card strong {
+        font-size: 20px;
+    }
+}
+/* =========================================
+   CHANGE REQUESTS
+========================================= */
+
+#changeRequestForm {
+    margin-top: 18px;
+}
+
+#changeRequestStatus {
+    margin-top: 12px;
+    color: #166534;
+    font-size: 14px;
+}
+
+#changeRequestList {
+    margin-top: 20px;
+}
+
+#changeRequestList .payment-history-card {
+    border-left: 4px solid #2c8f48;
+}
+
+@media (max-width: 700px) {
+
+    #changeRequestForm input,
+    #changeRequestForm textarea {
+        font-size: 16px;
+    }
+
+    #changeRequestForm button {
+        width: 100%;
+        min-height: 52px;
+    }
+}
