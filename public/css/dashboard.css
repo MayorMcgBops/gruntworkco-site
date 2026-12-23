@@ -1653,3 +1653,31 @@ html {
 .gwc-route-map[aria-disabled="true"] {opacity:.5;pointer-events:none;}
 .gwc-route-stamps {font-size:.82rem;}
 @media(max-width:700px){.gwc-route-actions button,.gwc-route-stop-actions button,.gwc-route-map{flex:1 1 100%;width:100%;}}
+
+/* Round 14: weather and dated snow events */
+.gwc-round14{margin:16px 0;padding:20px;border-radius:12px}
+.gwc-round14 input{display:block;max-width:320px;width:100%;padding:12px;margin:10px 0}
+.gwc-round14 button{min-height:44px;margin:8px 0}
+#gwcWeatherResult p{border-bottom:1px solid #e4e9e6;padding:8px 0}
+.gwc-event-state{font-size:.9rem;color:#345c48;margin:8px 0}
+
+/* Round 15 notifications */
+.gwc-notification-panel{padding:20px;margin:16px 0;border-radius:12px}
+.gwc-notification-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.gwc-notification-item{display:block;padding:12px;margin:8px 0;border:1px solid #dce5df;border-radius:10px;color:#174d30;text-decoration:none}
+.gwc-notification-item:hover{background:#eff8f1}
+.gwc-notification-badge{display:inline-block;background:#b32929;color:white;padding:2px 7px;border-radius:14px;font-size:12px;min-width:18px;text-align:center}
+.gwc-notification-badge[hidden]{display:none}
+
+/* Round 16: mobile field controls */
+.gwc-mobile-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px;margin-bottom:16px;background:#eef6f0;border:1px solid #c9dfd0;border-radius:12px}
+.gwc-mobile-tools a{text-decoration:none}
+.gwc-mobile-tools button,.gwc-mobile-tools a{min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:8px 14px}
+.gwc-offline{font-weight:700;color:#a52c2c}
+@media(max-width:700px){
+.gwc-mobile-tools{position:sticky;top:0;z-index:30;background:#f5faf6;box-shadow:0 2px 10px #0002}
+.gwc-mobile-tools button,.gwc-mobile-tools a{flex:1 1 42%;min-height:48px}
+.gwc-route-stop-actions button,.gwc-route-stop-actions a,.gwc-route-actions button{min-height:48px;touch-action:manipulation}
+.gwc-route-stop input,.gwc-route-stop select,.gwc-route-stop textarea{font-size:16px;max-width:100%}
+.gwc-route-stop{overflow-wrap:anywhere}
+}

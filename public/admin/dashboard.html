@@ -32,11 +32,11 @@
             <nav class="side-nav" aria-label="Dashboard navigation">
                 <a href="#overview">Overview</a>
                 <a href="#businessStats">Business Stats</a>
-                <a href="#leads">Leads</a>
+                <a href="#leads"><span class="gwc-notification-badge" data-gwc-badge="leads" hidden>0</span> Leads</a>
                 <a href="#customers">Customers</a>
-                <a href="#jobs">Jobs</a>
+                <a href="#jobs"><span class="gwc-notification-badge" data-gwc-badge="jobs" hidden>0</span> Jobs</a>
                 <a href="#quotes">Quotes</a>
-                <a href="#snowApplications">Snow Applications</a>
+                <a href="#snowApplications"><span class="gwc-notification-badge" data-gwc-badge="snowApplications" hidden>0</span> Snow Applications</a>
                 <a href="#snowRoutes">Snow Routes</a>
             </nav>
 
@@ -51,9 +51,11 @@
         </aside>
 
         <main class="main-content">
+<div class="gwc-mobile-tools" role="status"><span id="gwcConnectionIndicator">Checking connection...</span><button type="button" id="gwcMobileRefresh" class="btn-secondary">Refresh Dashboard</button><a href="#snowRoutes" class="btn-secondary">Snow Routes</a><a href="#jobs" class="btn-secondary">Jobs</a></div>
 
             <!-- OVERVIEW SECTION -->
             <section id="overview" class="overview-section">
+<div class="gwc-notification-panel panel"><div class="gwc-notification-header"><h2>Notification Center <span id="gwcNotificationTotal" class="gwc-notification-badge">0</span></h2><button id="gwcRefreshNotifications" type="button" class="btn-secondary">Refresh Alerts</button></div><p id="gwcNotificationStatus" role="status">Alerts load after sign-in.</p><div id="gwcNotificationItems" aria-live="polite"></div></div>
 
                 <header class="topbar">
                     <div>
@@ -964,11 +966,13 @@
                 </div>
             </div>
 
+            <section class="gwc-round14 panel"><h3>Snowfall Forecast: Colorado Springs</h3><p>Five-day planning forecast, not a guarantee of service conditions. Refresh when needed.</p><button type="button" id="gwcWeatherRefresh" class="btn-secondary">Refresh Forecast</button><div id="gwcWeatherResult" role="status">Select Refresh Forecast to load weather.</div></section>
+<section class="gwc-round14 panel"><h3>Snow Event Activation</h3><label for="gwcSnowEventDate">Service event date</label><input type="date" id="gwcSnowEventDate"><button type="button" id="gwcActivateSnowEvent" class="btn-primary">Activate Event for Active Stops</button><p id="gwcSnowEventNotice" role="status"></p><p>Event visit status is stored separately for each date. Existing paid jobs and payment records are not changed.</p></section>
             <div class="gwc-route-board panel" aria-labelledby="gwcRouteHeading">
   <div class="gwc-route-head"><div><h3 id="gwcRouteHeading">❄️ Today's Snow Route</h3><p>Active stops in route order. Progress is saved to each route stop.</p></div><button id="gwcRouteRefresh" type="button" class="btn-secondary">Refresh Route</button></div>
   <div class="gwc-route-summary" id="gwcRouteSummary" role="status" aria-live="polite">Loading active stops...</div>
-  <div class="gwc-route-actions"><button id="gwcOpenNextStop" type="button" class="btn-primary">Navigate to Next Stop</button><button id="gwcResetRoute" type="button" class="btn-secondary">Reset for New Snow Event</button></div>
-  <p class="gwc-route-warning">Reset clears the current progress and service timestamps on active route stops. It does not delete jobs or payments. Complete any visit records first.</p>
+  <div class="gwc-route-actions"><button id="gwcOpenNextStop" type="button" class="btn-primary">Navigate to Next Stop</button></div>
+  <p class="gwc-route-warning">Event visits are saved separately from the previous route progress. Existing paid jobs are not recreated.</p>
   <div id="gwcRouteBoardList" class="gwc-route-list"></div>
 </div>
 <div class="manager-grid">

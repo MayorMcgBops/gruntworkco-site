@@ -3859,6 +3859,34 @@ function gwcPaintRouteBoard() {
             finally {save.disabled=false;save.textContent="Save Progress";}
         });
         actions.append(save);
+        const event=gwcEventState(stop);
+        const eventLabel=document.createElement("p");
+        eventLabel.className="gwc-event-state";
+        eventLabel.textContent=event ? `Event ${gwcEventKey()}: ${event.status}` : "No visit started for selected event";
+        const eventSave=document.createElement("button");eventSave.type="button";eventSave.className="btn-secondary";
+        eventSave.textContent="Save Event Visit";
+        eventSave.addEventListener("click",async()=>{
+            const key=gwcEventKey(); if(!key || !currentUser) return alert("Select an event date.");
+            eventSave.disabled=true;
+            try {
+                const ref=fs.collection("snow_routes").doc(stop.id);
+                await fs.runTransaction(async tx=>{
+                    const snap=await tx.get(ref);const prior=(snap.data()?.serviceEvents||{})[key];
+                    if(!prior) throw new Error("Activate this event first.");
+                    const next=status.value;
+                    const patch={...prior,status:next,notes:notes.value.trim(),updatedBy:currentUser.uid,updatedAt:firebase.firestore.Timestamp.now()};
+                    if(next!=="not-started" && !prior.startedAt) patch.startedAt=firebase.firestore.Timestamp.now();
+                    if(next==="completed" && !prior.completedAt) patch.completedAt=firebase.firestore.Timestamp.now();
+                    tx.update(ref,{[`serviceEvents.${key}`]:patch});
+                });
+                eventLabel.textContent=`Event ${key}: ${status.value} saved`;
+            }catch(e){alert("Unable to save event visit: "+e.message);}finally{eventSave.disabled=false;}
+        });
+        actions.append(eventSave);
+        const jobNote=document.createElement("p");jobNote.className="gwc-event-state";
+        jobNote.textContent="Paid job already recorded? Do not create another. Use Jobs to open the existing record.";
+        card.append(eventLabel,jobNote);
+
         const message=gwcMessageButton(customer || {name:"there",phone:""},"general");
         message.textContent="Message Customer";
         actions.append(message);
@@ -3875,22 +3903,104 @@ document.getElementById("gwcOpenNextStop")?.addEventListener("click",()=>{
     if (!next){document.getElementById("gwcRouteSummary").textContent="No remaining stops with addresses.";return;}
     window.open(gwcRouteMapsLink(next.address,"google"),"_blank","noopener,noreferrer");
 });
-document.getElementById("gwcResetRoute")?.addEventListener("click",async()=>{
-    if (!gwcRouteStops.length || !currentUser) return;
-    if (!confirm("Reset all ACTIVE snow stops for a NEW snow event? This clears current progress and timestamps. Make sure all visits are recorded first.")) return;
-    const button=document.getElementById("gwcResetRoute");button.disabled=true;
-    const summary=document.getElementById("gwcRouteSummary");summary.textContent="Resetting route...";
+// Round 14: event history is stored on each route record; no new Firestore collection.
+const gwcEventKey = () => document.getElementById("gwcSnowEventDate")?.value || "";
+const gwcEventNotice = text => { const el=document.getElementById("gwcSnowEventNotice"); if(el) el.textContent=text; };
+function gwcEventState(stop) { return (stop.serviceEvents || {})[gwcEventKey()] || null; }
+document.getElementById("gwcActivateSnowEvent")?.addEventListener("click", async () => {
+    const key=gwcEventKey();
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(key)) return gwcEventNotice("Choose an event date.");
+    if(!currentUser || !gwcRouteStops.length) return gwcEventNotice("No active stops or signed-in user.");
+    if(!confirm(`Activate ${key} for ${gwcRouteStops.length} active stops? Existing visit history and paid jobs will not be changed.`)) return;
+    const button=document.getElementById("gwcActivateSnowEvent"); button.disabled=true;
     try {
-        // Firestore batches support at most 500 writes; chunk conservatively.
-        for(let i=0;i<gwcRouteStops.length;i+=200){
-            const batch=fs.batch();
-            gwcRouteStops.slice(i,i+200).forEach(stop=>batch.update(fs.collection("snow_routes").doc(stop.id),{
-                serviceStatus:"not-started",serviceNotes:"",serviceStartedAt:null,serviceCompletedAt:null,
-                serviceUpdatedAt:firebase.firestore.FieldValue.serverTimestamp(),serviceUpdatedBy:currentUser.uid
-            }));
-            await batch.commit();
+        for (const stop of gwcRouteStops) {
+            const ref=fs.collection("snow_routes").doc(stop.id);
+            await fs.runTransaction(async tx => {
+                const snap=await tx.get(ref);
+                if(!snap.exists) throw new Error("Stop missing: "+stop.id);
+                const events=snap.data().serviceEvents || {};
+                if(Object.prototype.hasOwnProperty.call(events,key)) return;
+                tx.update(ref,{[`serviceEvents.${key}`]:{
+                    status:"not-started", notes:"", startedAt:null, completedAt:null,
+                    createdAt:firebase.firestore.Timestamp.now(), createdBy:currentUser.uid
+                }});
+            });
         }
-        summary.textContent="Route reset for new event.";
-    } catch(e){summary.textContent="Reset may be incomplete. Refresh and review each stop: "+e.message;}
-    finally{button.disabled=false;}
+        gwcEventNotice("Event activated. Refresh route to view progress. Existing paid jobs remain unchanged.");
+        document.getElementById("gwcRouteRefresh")?.click();
+    } catch(e){gwcEventNotice("Activation incomplete. Retry safely: "+e.message);}
+    finally {button.disabled=false;}
+});
+document.getElementById("gwcSnowEventDate")?.addEventListener("change",()=>gwcPaintRouteBoard());
+// Forecast is advisory only. Do not auto-activate service from weather predictions.
+document.getElementById("gwcWeatherRefresh")?.addEventListener("click",async()=>{
+    const box=document.getElementById("gwcWeatherResult"); box.textContent="Loading forecast...";
+    try {
+        const url="https://api.open-meteo.com/v1/forecast?latitude=38.8339&longitude=-104.8214&daily=snowfall_sum,temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&timezone=America%2FDenver&forecast_days=5";
+        const response=await fetch(url); if(!response.ok) throw new Error("Forecast unavailable");
+        const data=await response.json(); const daily=data.daily;
+        box.replaceChildren();
+        daily.time.forEach((day,i)=>{
+            const row=document.createElement("p");
+            row.textContent=`${day}: forecast snow ${daily.snowfall_sum?.[i] ?? "?"} cm; low ${daily.temperature_2m_min?.[i] ?? "?"}°F / high ${daily.temperature_2m_max?.[i] ?? "?"}°F`;
+            box.append(row);
+        });
+    } catch(e){box.textContent="Forecast unavailable. Check your connection or weather provider.";}
+});
+
+// ============================================================
+// ROUND 15: READ-ONLY NOTIFICATION CENTER AND NAVIGATION BADGES
+// ============================================================
+let gwcNotificationBusy = false;
+async function gwcRefreshNotifications() {
+    const box=document.getElementById("gwcNotificationItems");
+    const status=document.getElementById("gwcNotificationStatus");
+    if(!box || !status || !currentUser || gwcNotificationBusy) return;
+    gwcNotificationBusy=true; status.textContent="Checking CRM activity...";
+    const categories=[
+        {id:"leads",label:"New leads",hash:"#leads",collection:"leads",test:d=>["new","pending","uncontacted"].includes(String(d.status||"new").toLowerCase())},
+        {id:"snowApplications",label:"Snow applications awaiting review",hash:"#snowApplications",collection:"snow_applications",test:d=>["new","pending","submitted"].includes(String(d.status||"new").toLowerCase())},
+        {id:"jobs",label:"Open jobs",hash:"#jobs",collection:"jobs",test:d=>!["completed","cancelled","canceled"].includes(String(d.status||"").toLowerCase())}
+    ];
+    try {
+        const results=await Promise.all(categories.map(async c=>{
+            const snap=await fs.collection(c.collection).get();
+            return {...c,count:snap.docs.filter(doc=>c.test(doc.data())).length};
+        }));
+        box.replaceChildren(); let total=0;
+        for(const r of results){
+            total+=r.count;
+            const link=document.createElement("a");link.className="gwc-notification-item";
+            link.href=r.hash;link.textContent=`${r.label}: ${r.count}`;
+            box.append(link);
+            document.querySelectorAll(`[data-gwc-badge="${r.id}"]`).forEach(b=>{
+                b.textContent=String(r.count);b.hidden=r.count===0;
+            });
+        }
+        const totalEl=document.getElementById("gwcNotificationTotal");if(totalEl)totalEl.textContent=String(total);
+        status.textContent="Activity summary updated. Counts are based on current CRM statuses, not unread messages.";
+    } catch(e){status.textContent="Could not load all alerts: "+e.message;}
+    finally{gwcNotificationBusy=false;}
+}
+document.getElementById("gwcRefreshNotifications")?.addEventListener("click",gwcRefreshNotifications);
+// Wait for authenticated user before querying owner-protected Firestore collections.
+const gwcNotificationAuthUnsubscribe=auth.onAuthStateChanged(user=>{
+    if(user) setTimeout(gwcRefreshNotifications,1200);
+});
+
+// ROUND 16: connection awareness and mobile shortcuts.
+// Financial and job writes are deliberately NOT queued while offline.
+function gwcUpdateConnectionIndicator() {
+    const el=document.getElementById("gwcConnectionIndicator");if(!el)return;
+    const online=navigator.onLine;
+    el.textContent=online ? "Network connected (server access not verified)" : "Offline: changes may not save";
+    el.classList.toggle("gwc-offline",!online);
+}
+window.addEventListener("online",gwcUpdateConnectionIndicator);
+window.addEventListener("offline",gwcUpdateConnectionIndicator);
+gwcUpdateConnectionIndicator();
+document.getElementById("gwcMobileRefresh")?.addEventListener("click",()=>{
+    if(!navigator.onLine) return alert("You appear offline. Reconnect before refreshing.");
+    window.location.reload();
 });
