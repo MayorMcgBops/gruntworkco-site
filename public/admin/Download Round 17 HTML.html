@@ -51,7 +51,7 @@
         </aside>
 
         <main class="main-content">
-<div class="gwc-mobile-tools" role="status"><span id="gwcConnectionIndicator">Checking connection...</span><button type="button" id="gwcMobileRefresh" class="btn-secondary">Refresh Dashboard</button><a href="#snowRoutes" class="btn-secondary">Snow Routes</a><a href="#jobs" class="btn-secondary">Jobs</a></div>
+<div class="gwc-mobile-tools" role="status"><span id="gwcConnectionIndicator">Checking connection...</span><button type="button" id="gwcMobileRefresh" class="btn-secondary">Refresh Dashboard</button></div>
 
             <!-- OVERVIEW SECTION -->
             <section id="overview" class="overview-section">
@@ -969,13 +969,13 @@
             <section class="gwc-round14 panel"><h3>Snowfall Forecast: Colorado Springs</h3><p>Five-day planning forecast, not a guarantee of service conditions. Refresh when needed.</p><button type="button" id="gwcWeatherRefresh" class="btn-secondary">Refresh Forecast</button><div id="gwcWeatherResult" role="status">Select Refresh Forecast to load weather.</div></section>
 <section class="gwc-round14 panel"><h3>Snow Event Activation</h3><label for="gwcSnowEventDate">Service event date</label><input type="date" id="gwcSnowEventDate"><button type="button" id="gwcActivateSnowEvent" class="btn-primary">Activate Event for Active Stops</button><p id="gwcSnowEventNotice" role="status"></p><p>Event visit status is stored separately for each date. Existing paid jobs and payment records are not changed.</p></section>
             <div class="gwc-route-board panel" aria-labelledby="gwcRouteHeading">
-  <div class="gwc-route-head"><div><h3 id="gwcRouteHeading">❄️ Today's Snow Route</h3><p>Active stops in route order. Progress is saved to each route stop.</p></div><button id="gwcRouteRefresh" type="button" class="btn-secondary">Refresh Route</button></div>
+  <div class="gwc-route-head"><div><h3 id="gwcRouteHeading">❄️ Snow Event Route</h3><p>Active stops in route order. Save Progress also records a completed unpaid job once per event.</p></div><button id="gwcRouteRefresh" type="button" class="btn-secondary">Refresh Route</button></div>
   <div class="gwc-route-summary" id="gwcRouteSummary" role="status" aria-live="polite">Loading active stops...</div>
   <div class="gwc-route-actions"><button id="gwcOpenNextStop" type="button" class="btn-primary">Navigate to Next Stop</button></div>
   <p class="gwc-route-warning">Event visits are saved separately from the previous route progress. Existing paid jobs are not recreated.</p>
   <div id="gwcRouteBoardList" class="gwc-route-list"></div>
 </div>
-<div class="manager-grid">
+<details class="gwc-route-setup"><summary>Manage Route Customers &amp; Pricing</summary><div class="manager-grid">
                 <div class="panel">
                     <h3 id="snowFormTitle">Add Snow Route Stop</h3>
 
@@ -1033,7 +1033,7 @@
 
                     <div id="snowList"></div>
                 </div>
-            </div>
+            </div></details>
         </section>
         </main>
         <!-- MOBILE BOTTOM NAVIGATION -->

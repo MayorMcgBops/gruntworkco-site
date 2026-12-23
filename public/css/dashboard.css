@@ -1681,3 +1681,5 @@ html {
 .gwc-route-stop input,.gwc-route-stop select,.gwc-route-stop textarea{font-size:16px;max-width:100%}
 .gwc-route-stop{overflow-wrap:anywhere}
 }
+
+.gwc-route-setup{margin:18px 0}.gwc-route-setup>summary{cursor:pointer;padding:16px;background:#e9f5ec;border-radius:12px;font-weight:700}.gwc-route-setup[open]>.manager-grid{margin-top:14px}

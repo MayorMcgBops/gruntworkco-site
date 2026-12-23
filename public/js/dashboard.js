@@ -1949,46 +1949,7 @@ function initializeSnowManager() {
             Number(b.active) - Number(a.active) ||
             Number(a.routeOrder || 9999) - Number(b.routeOrder || 9999),
 
-        extraAction: (r, notify) => {
-            if (!r.active) return null;
-
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "btn-primary";
-            button.textContent = "Record Visit";
-
-            button.addEventListener("click", async () => {
-                if (!confirm("Record a completed snow removal visit?")) return;
-
-                button.disabled = true;
-
-                try {
-                    await fs.collection("jobs").add({
-                        customerId: r.customerId,
-                        snowRouteId: r.id,
-                        title: "Snow Removal Visit",
-                        service: "Snow Removal",
-                        scheduledDate: today,
-                        status: "completed",
-                        price: r.pricePerVisit || 0,
-                        paymentReceived: 0,
-            paymentReceivedCents: 0,
-            paymentStatus: "unpaid",
-                        notes: r.notes || "",
-                        createdBy: currentUser.uid,
-                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
-                    });
-
-                    notify("Snow visit recorded as a completed job.");
-                } catch (error) {
-                    notify("Could not record visit: " + error.message);
-                } finally {
-                    button.disabled = false;
-                }
-            });
-
-            return button;
-        }
+        extraAction: () => null
     });
 
     $("snowCustomer").addEventListener("change", () => {
@@ -3808,89 +3769,78 @@ function gwcRenderRouteBoard(docs) {
     gwcPaintRouteBoard();
 }
 function gwcPaintRouteBoard() {
-    const list = document.getElementById("gwcRouteBoardList");
-    const summary = document.getElementById("gwcRouteSummary");
-    if (!list || !summary) return;
+    const list=document.getElementById("gwcRouteBoardList");
+    const summary=document.getElementById("gwcRouteSummary");
+    if(!list || !summary) return;
     list.replaceChildren();
-    const completed = gwcRouteStops.filter(s => gwcRouteStatus(s) === "completed").length;
-    const inProgress = gwcRouteStops.filter(s => gwcRouteStatus(s) === "in-progress").length;
-    summary.textContent = `${completed} of ${gwcRouteStops.length} completed · ${inProgress} in progress · ${gwcRouteStops.length-completed-inProgress} remaining`;
-    if (!gwcRouteStops.length) { list.textContent = "No active route stops. Activate confirmed customers first."; return; }
-    for (const stop of gwcRouteStops) {
-        const customer = customers.find(c => c.id === stop.customerId);
-        const card = document.createElement("article"); card.className = "gwc-route-stop";
-        const heading = document.createElement("h4");
-        heading.textContent = `#${stop.routeOrder ?? "?"} · ${customer?.name || "Customer"}`;
-        const address = document.createElement("p"); address.textContent = stop.address || "Address missing";
-        const services = document.createElement("p"); services.textContent = [stop.driveway && "Driveway",stop.sidewalk && "Sidewalk",stop.walkway && "Walkway",stop.iceMelt && "Ice melt"].filter(Boolean).join(" · ") || "Services not specified";
-        const statusLabel = document.createElement("label"); statusLabel.textContent = "Service status";
-        const status = document.createElement("select");
-        [["not-started","Not Started"],["in-progress","In Progress"],["completed","Completed"]].forEach(([v,t])=>status.add(new Option(t,v)));
-        status.value = gwcRouteStatus(stop); statusLabel.append(status);
-        const notesLabel = document.createElement("label"); notesLabel.textContent = "Visit notes";
-        const notes = document.createElement("textarea"); notes.rows=2; notes.maxLength=1000; notes.value=stop.serviceNotes || ""; notesLabel.append(notes);
-        const stamp = document.createElement("p"); stamp.className="gwc-route-stamps";
-        const dateText = t => t?.toDate ? t.toDate().toLocaleString() : "Not recorded";
-        stamp.textContent = `Started: ${dateText(stop.serviceStartedAt)} · Finished: ${dateText(stop.serviceCompletedAt)}`;
-        const actions = document.createElement("div"); actions.className="gwc-route-stop-actions";
-        for (const [provider,label] of [["apple","Apple Maps"],["google","Google Maps"]]) {
-            const link=document.createElement("a"); link.className="btn-secondary gwc-route-map"; link.textContent=label;
-            if (stop.address?.trim()) { link.href=gwcRouteMapsLink(stop.address,provider);link.target="_blank";link.rel="noopener noreferrer"; }
-            else { link.setAttribute("aria-disabled","true"); link.title="Add an address first"; }
-            actions.append(link);
-        }
+    const key=gwcEventKey();
+    const state=s=>(s.serviceEvents||{})[key]||null;
+    const completed=gwcRouteStops.filter(s=>state(s)?.status==="completed").length;
+    const started=gwcRouteStops.filter(s=>state(s)?.status==="in-progress").length;
+    summary.textContent=key ? `${completed} of ${gwcRouteStops.length} completed for ${key} · ${started} in progress` : "Select an event date and activate it to track visits.";
+    for(const stop of gwcRouteStops) {
+        const customer=customers.find(c=>c.id===stop.customerId);
+        const event=state(stop);
+        const card=document.createElement("article");card.className="gwc-route-stop";
+        const heading=document.createElement("h4");heading.textContent=`#${stop.routeOrder??"?"} · ${customer?.name||"Customer"}`;
+        const detail=document.createElement("p");detail.textContent=`${stop.address||"No address"} · $${Number(stop.pricePerVisit||0).toFixed(2)} per visit`;
+        const label=document.createElement("label");label.textContent="Event status";
+        const select=document.createElement("select");
+        [["not-started","Not Started"],["in-progress","In Progress"],["completed","Completed"]].forEach(([v,t])=>select.add(new Option(t,v)));
+        select.value=event?.status||"not-started";label.append(select);
+        const notesLabel=document.createElement("label");notesLabel.textContent="Visit notes";
+        const notes=document.createElement("textarea");notes.rows=2;notes.maxLength=1000;notes.value=event?.notes||"";notesLabel.append(notes);
+        const info=document.createElement("p");info.className="gwc-event-state";
+        const actions=document.createElement("div");actions.className="gwc-route-stop-actions";
+        const jobId=key ? `snow_${key.replace(/-/g,"")}_${stop.id}` : "";
+        const linked=jobs.find(j=>j.id===jobId || (j.snowRouteId===stop.id && j.snowEventDate===key));
+        const legacy=key ? jobs.filter(j=>j.customerId===stop.customerId && j.service==="Snow Removal" && j.scheduledDate===key && j.id!==jobId) : [];
+        const jobButton=document.createElement("button");jobButton.type="button";jobButton.className="btn-secondary";
+        if(linked){jobButton.textContent="Open Job · Already Recorded";jobButton.addEventListener("click",()=>openJobProfile(linked.id));actions.append(jobButton);}
+        else if(legacy.length){info.textContent="Possible existing job for this date. Review it in Jobs before recording another.";}
         const save=document.createElement("button");save.type="button";save.className="btn-primary";save.textContent="Save Progress";
         save.addEventListener("click",async()=>{
-            if (!currentUser) return;
-            const next=status.value; const prev=gwcRouteStatus(stop);
-            if (next === "completed" && prev !== "completed" && !confirm("Mark this property completed?")) return;
-            save.disabled=true; save.textContent="Saving...";
-            try {
-                const patch={serviceStatus:next,serviceNotes:notes.value.trim(),serviceUpdatedAt:firebase.firestore.FieldValue.serverTimestamp(),serviceUpdatedBy:currentUser.uid};
-                if (next === "in-progress" && prev === "not-started") patch.serviceStartedAt=firebase.firestore.FieldValue.serverTimestamp();
-                if (next === "completed" && prev !== "completed") {
-                    patch.serviceCompletedAt=firebase.firestore.FieldValue.serverTimestamp();
-                    if (!stop.serviceStartedAt) patch.serviceStartedAt=firebase.firestore.FieldValue.serverTimestamp();
-                }
-                if (next !== "completed" && prev === "completed") patch.serviceCompletedAt=null;
-                await fs.collection("snow_routes").doc(stop.id).update(patch);
-                summary.textContent="Progress saved. Updating route...";
-            } catch(e) { summary.textContent="Unable to save progress: "+e.message; }
-            finally {save.disabled=false;save.textContent="Save Progress";}
+            if(!key || !currentUser || !event) return alert("Activate the selected snow event first.");
+            if(!navigator.onLine) return alert("Reconnect before saving a visit.");
+            const next=select.value;
+            if(next==="completed" && !linked && legacy.length) return alert("A possible existing job was found for this customer and date. Review and link it manually before recording another.");
+            if(next==="completed" && !linked && !confirm("Complete this visit and create one unpaid job for this snow event? No payment will be recorded."))return;
+            save.disabled=true;
+            try{
+                const routeRef=fs.collection("snow_routes").doc(stop.id);
+                const jobRef=fs.collection("jobs").doc(jobId);
+                await fs.runTransaction(async tx=>{
+                    const routeSnap=await tx.get(routeRef);
+                    const jobSnap=next==="completed" ? await tx.get(jobRef) : null;
+                    if(!routeSnap.exists)throw Error("Route stop missing");
+                    const previous=(routeSnap.data().serviceEvents||{})[key];
+                    if(!previous)throw Error("Event not activated");
+                    const stamp=firebase.firestore.Timestamp.now();
+                    const update={...previous,status:next,notes:notes.value.trim(),updatedAt:stamp,updatedBy:currentUser.uid};
+                    if(next!=="not-started" && !update.startedAt)update.startedAt=stamp;
+                    if(next==="completed" && !update.completedAt)update.completedAt=stamp;
+                    if(next==="completed"){
+                        if(jobSnap.exists && (jobSnap.data().snowRouteId!==stop.id || jobSnap.data().snowEventDate!==key))throw Error("Job ID conflict");
+                        if(!jobSnap.exists){
+                            const price=Number(routeSnap.data().pricePerVisit);
+                            if(!Number.isFinite(price)||price<0||Math.round(price*100)!==price*100)throw Error("Invalid visit price");
+                            tx.set(jobRef,{customerId:stop.customerId,snowRouteId:stop.id,snowEventDate:key,title:"Snow Removal Visit",service:"Snow Removal",scheduledDate:key,status:"completed",price,paymentReceived:0,paymentReceivedCents:0,paymentStatus:"unpaid",notes:notes.value.trim(),createdBy:currentUser.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+                        }
+                        update.jobId=jobId;
+                    }
+                    tx.update(routeRef,{[`serviceEvents.${key}`]:update});
+                });
+                info.textContent="Saved. Refresh the route to view the linked job.";
+            }catch(e){info.textContent="Save failed: "+e.message;}finally{save.disabled=false;}
         });
         actions.append(save);
-        const event=gwcEventState(stop);
-        const eventLabel=document.createElement("p");
-        eventLabel.className="gwc-event-state";
-        eventLabel.textContent=event ? `Event ${gwcEventKey()}: ${event.status}` : "No visit started for selected event";
-        const eventSave=document.createElement("button");eventSave.type="button";eventSave.className="btn-secondary";
-        eventSave.textContent="Save Event Visit";
-        eventSave.addEventListener("click",async()=>{
-            const key=gwcEventKey(); if(!key || !currentUser) return alert("Select an event date.");
-            eventSave.disabled=true;
-            try {
-                const ref=fs.collection("snow_routes").doc(stop.id);
-                await fs.runTransaction(async tx=>{
-                    const snap=await tx.get(ref);const prior=(snap.data()?.serviceEvents||{})[key];
-                    if(!prior) throw new Error("Activate this event first.");
-                    const next=status.value;
-                    const patch={...prior,status:next,notes:notes.value.trim(),updatedBy:currentUser.uid,updatedAt:firebase.firestore.Timestamp.now()};
-                    if(next!=="not-started" && !prior.startedAt) patch.startedAt=firebase.firestore.Timestamp.now();
-                    if(next==="completed" && !prior.completedAt) patch.completedAt=firebase.firestore.Timestamp.now();
-                    tx.update(ref,{[`serviceEvents.${key}`]:patch});
-                });
-                eventLabel.textContent=`Event ${key}: ${status.value} saved`;
-            }catch(e){alert("Unable to save event visit: "+e.message);}finally{eventSave.disabled=false;}
-        });
-        actions.append(eventSave);
-        const jobNote=document.createElement("p");jobNote.className="gwc-event-state";
-        jobNote.textContent="Paid job already recorded? Do not create another. Use Jobs to open the existing record.";
-        card.append(eventLabel,jobNote);
-
-        const message=gwcMessageButton(customer || {name:"there",phone:""},"general");
-        message.textContent="Message Customer";
-        actions.append(message);
-        card.append(heading,address,services,statusLabel,notesLabel,stamp,actions);list.append(card);
+        for(const [provider,title] of [["apple","Apple Maps"],["google","Google Maps"]]){
+            const a=document.createElement("a");a.className="btn-secondary gwc-route-map";a.textContent=title;
+            if(stop.address){a.href=gwcRouteMapsLink(stop.address,provider);a.target="_blank";a.rel="noopener noreferrer";}
+            else a.setAttribute("aria-disabled","true");actions.append(a);
+        }
+        actions.append(gwcMessageButton(customer||{name:"there",phone:""},"general"));
+        card.append(heading,detail,label,notesLabel,info,actions);list.append(card);
     }
 }
 document.getElementById("gwcRouteRefresh")?.addEventListener("click",async()=>{
@@ -3899,7 +3849,7 @@ document.getElementById("gwcRouteRefresh")?.addEventListener("click",async()=>{
     catch(e){summary.textContent="Unable to refresh: "+e.message;}
 });
 document.getElementById("gwcOpenNextStop")?.addEventListener("click",()=>{
-    const next=gwcRouteStops.find(s=>gwcRouteStatus(s)!=="completed" && s.address?.trim());
+    const next=gwcRouteStops.find(s=>gwcEventState(s)?.status!=="completed" && s.address?.trim());
     if (!next){document.getElementById("gwcRouteSummary").textContent="No remaining stops with addresses.";return;}
     window.open(gwcRouteMapsLink(next.address,"google"),"_blank","noopener,noreferrer");
 });
