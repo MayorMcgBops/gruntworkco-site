@@ -3554,7 +3554,8 @@ function gwcValidSquareLink(value) {
             url.protocol === "https:" &&
             (
                 url.hostname === "square.link" ||
-                url.hostname.endsWith(".square.link")
+                url.hostname.endsWith(".square.link") ||
+                url.hostname === "app.squareup.com"
             )
         );
     } catch {
