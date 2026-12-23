@@ -3779,12 +3779,28 @@ function gwcPaintRouteBoard() {
     const completed=gwcRouteStops.filter(s=>state(s)?.status==="completed").length;
     const started=gwcRouteStops.filter(s=>state(s)?.status==="in-progress").length;
     summary.textContent=key ? `${completed} of ${gwcRouteStops.length} completed for ${key} · ${started} in progress` : "Select an event date and activate it to track visits.";
+      const remaining=gwcRouteStops.filter(s=>state(s)?.status!=="completed");
+      const estimates=remaining.map(s=>Object.values(s.serviceEvents||{}).map(v=>{
+          const a=v?.startedAt?.toMillis?.(),b=v?.completedAt?.toMillis?.();
+          return v?.status==="completed"&&Number.isFinite(a)&&Number.isFinite(b)&&b>a?(b-a)/60000:null;
+      }).filter(n=>n!==null&&n>=1&&n<=1440)).filter(a=>a.length).map(a=>a.reduce((x,y)=>x+y,0)/a.length);
+      if(estimates.length)summary.textContent+=` · Known-time remaining stops: ~${Math.round(estimates.reduce((a,b)=>a+b,0))} min (${estimates.length}/${remaining.length} estimated; travel excluded)`;
     for(const stop of gwcRouteStops) {
         const customer=customers.find(c=>c.id===stop.customerId);
         const event=state(stop);
         const card=document.createElement("article");card.className="gwc-route-stop";
         const heading=document.createElement("h4");heading.textContent=`#${stop.routeOrder??"?"} · ${customer?.name||"Customer"}`;
         const detail=document.createElement("p");detail.textContent=`${stop.address||"No address"} · $${Number(stop.pricePerVisit||0).toFixed(2)} per visit`;
+          const services=document.createElement("p");services.className="gwc-stop-services";
+          const selected=[["driveway","Driveway"],["sidewalk","Sidewalk"],["walkway","Walkway"],["iceMelt","Ice melt"]].filter(([field])=>stop[field]===true).map(([,name])=>name);
+          services.textContent="Services: "+(selected.length?selected.join(" · "):"Not specified. Check route setup.");
+          const durations=Object.values(stop.serviceEvents||{}).map(v=>{
+              const start=v?.startedAt?.toMillis?.();const end=v?.completedAt?.toMillis?.();
+              return v?.status==="completed" && Number.isFinite(start) && Number.isFinite(end) && end>start ? (end-start)/60000 : null;
+          }).filter(n=>n!==null && n>=1 && n<=1440);
+          const average=durations.length?Math.round(durations.reduce((a,b)=>a+b,0)/durations.length):null;
+          const timing=document.createElement("p");timing.className="gwc-stop-timing";
+          timing.textContent=average===null?"Average stop time: No history yet":`Average stop time: ${average} min (${durations.length} recorded visit${durations.length===1?"":"s"})`;
         const label=document.createElement("label");label.textContent="Event status";
         const select=document.createElement("select");
         [["not-started","Not Started"],["in-progress","In Progress"],["completed","Completed"]].forEach(([v,t])=>select.add(new Option(t,v)));
@@ -3841,7 +3857,7 @@ function gwcPaintRouteBoard() {
             else a.setAttribute("aria-disabled","true");actions.append(a);
         }
         actions.append(gwcMessageButton(customer||{name:"there",phone:""},"general"));
-        card.append(heading,detail,label,notesLabel,info,actions);list.append(card);
+        card.append(heading,detail,services,timing,label,notesLabel,info,actions);list.append(card);
     }
 }
 document.getElementById("gwcRouteRefresh")?.addEventListener("click",async()=>{
@@ -3903,43 +3919,52 @@ document.getElementById("gwcWeatherRefresh")?.addEventListener("click",async()=>
 // ============================================================
 // ROUND 15: READ-ONLY NOTIFICATION CENTER AND NAVIGATION BADGES
 // ============================================================
-let gwcNotificationBusy = false;
-async function gwcRefreshNotifications() {
-    const box=document.getElementById("gwcNotificationItems");
+  // Round 20: per-device read markers. Counts are not server-synced or push notifications.
+  let gwcNotificationBusy=false;
+  const gwcAlertKey=()=>"gwc-alerts-read-v1:"+(currentUser?.uid||"unknown");
+  function gwcReadAlertIds(){try{return new Set(JSON.parse(localStorage.getItem(gwcAlertKey())||"[]"));}catch{return new Set();}}
+  let gwcCurrentAlerts=[];
+  function gwcDrawAlerts(){
+    const box=document.getElementById("gwcNotificationItems");if(!box)return;
+    box.replaceChildren();const read=gwcReadAlertIds();
+    const unread=gwcCurrentAlerts.filter(a=>!read.has(a.id));
+    for(const a of gwcCurrentAlerts){
+      const link=document.createElement("a");link.href=a.hash;
+      link.className="gwc-notification-item"+(!read.has(a.id)?" gwc-alert-unread":"");
+      link.textContent=(!read.has(a.id)?"● ":"✓ ")+a.label;
+      link.addEventListener("click",()=>{read.add(a.id);localStorage.setItem(gwcAlertKey(),JSON.stringify([...read]));gwcDrawAlerts();});
+      box.append(link);
+    }
+    if(!gwcCurrentAlerts.length)box.textContent="No current alerts.";
+    const total=document.getElementById("gwcNotificationTotal");if(total)total.textContent=String(unread.length);
+    const mobile=document.getElementById("gwcMobileAlertBadge");if(mobile){mobile.textContent=String(unread.length);mobile.hidden=!unread.length;}
+    const counts={leads:0,snowApplications:0,jobs:0};
+    for(const a of unread)if(a.category in counts)counts[a.category]++;
+    for(const [id,count] of Object.entries(counts))document.querySelectorAll(`[data-gwc-badge="${id}"]`).forEach(b=>{b.textContent=String(count);b.hidden=!count;});
+    if(navigator.setAppBadge){const task=unread.length?navigator.setAppBadge(unread.length):navigator.clearAppBadge?.();Promise.resolve(task).catch(()=>{});}
+  }
+  async function gwcRefreshNotifications(){
     const status=document.getElementById("gwcNotificationStatus");
-    if(!box || !status || !currentUser || gwcNotificationBusy) return;
-    gwcNotificationBusy=true; status.textContent="Checking CRM activity...";
+    if(!status||!currentUser||gwcNotificationBusy)return;
+    gwcNotificationBusy=true;status.textContent="Checking CRM activity...";
     const categories=[
-        {id:"leads",label:"New leads",hash:"#leads",collection:"leads",test:d=>["new","pending","uncontacted"].includes(String(d.status||"new").toLowerCase())},
-        {id:"snowApplications",label:"Snow applications awaiting review",hash:"#snowApplications",collection:"snow_applications",test:d=>["new","pending","submitted"].includes(String(d.status||"new").toLowerCase())},
-        {id:"jobs",label:"Open jobs",hash:"#jobs",collection:"jobs",test:d=>!["completed","cancelled","canceled"].includes(String(d.status||"").toLowerCase())}
+      {id:"leads",label:"New lead",hash:"#leads",collection:"leads",test:d=>["new","pending","uncontacted"].includes(String(d.status||"new").toLowerCase())},
+      {id:"snowApplications",label:"Snow application awaiting review",hash:"#snowApplications",collection:"snow_applications",test:d=>["new","pending","submitted"].includes(String(d.status||"pending").toLowerCase())},
+      {id:"jobs",label:"Open job",hash:"#jobs",collection:"jobs",test:d=>!["completed","cancelled","canceled"].includes(String(d.status||"").toLowerCase())}
     ];
-    try {
-        const results=await Promise.all(categories.map(async c=>{
-            const snap=await fs.collection(c.collection).get();
-            return {...c,count:snap.docs.filter(doc=>c.test(doc.data())).length};
-        }));
-        box.replaceChildren(); let total=0;
-        for(const r of results){
-            total+=r.count;
-            const link=document.createElement("a");link.className="gwc-notification-item";
-            link.href=r.hash;link.textContent=`${r.label}: ${r.count}`;
-            box.append(link);
-            document.querySelectorAll(`[data-gwc-badge="${r.id}"]`).forEach(b=>{
-                b.textContent=String(r.count);b.hidden=r.count===0;
-            });
-        }
-        const totalEl=document.getElementById("gwcNotificationTotal");if(totalEl)totalEl.textContent=String(total);
-        status.textContent="Activity summary updated. Counts are based on current CRM statuses, not unread messages.";
-    } catch(e){status.textContent="Could not load all alerts: "+e.message;}
+    try{
+      const results=await Promise.all(categories.map(async c=>({c,snap:await fs.collection(c.collection).get()})));
+      gwcCurrentAlerts=results.flatMap(({c,snap})=>snap.docs.filter(isRealRecord).filter(d=>c.test(d.data())).map(d=>({id:c.id+":"+d.id+":"+String(d.data().status||""),category:c.id,label:c.label+": "+(d.data().name||d.data().title||d.id),hash:c.hash})));
+      gwcDrawAlerts();status.textContent="Unread markers are saved on this device only. Refresh to check current records.";
+    }catch(e){status.textContent="Could not load all alerts: "+e.message;}
     finally{gwcNotificationBusy=false;}
-}
-document.getElementById("gwcRefreshNotifications")?.addEventListener("click",gwcRefreshNotifications);
-// Wait for authenticated user before querying owner-protected Firestore collections.
-const gwcNotificationAuthUnsubscribe=auth.onAuthStateChanged(user=>{
-    if(user) setTimeout(gwcRefreshNotifications,1200);
-});
-
+  }
+  document.getElementById("gwcRefreshNotifications")?.addEventListener("click",gwcRefreshNotifications);
+  document.getElementById("gwcMarkAlertsRead")?.addEventListener("click",()=>{
+    if(!currentUser)return;const read=gwcReadAlertIds();gwcCurrentAlerts.forEach(a=>read.add(a.id));
+    localStorage.setItem(gwcAlertKey(),JSON.stringify([...read]));gwcDrawAlerts();
+  });
+  auth.onAuthStateChanged(user=>{if(user)setTimeout(gwcRefreshNotifications,1200);});
 // ROUND 16: connection awareness and mobile shortcuts.
 // Financial and job writes are deliberately NOT queued while offline.
 function gwcUpdateConnectionIndicator() {

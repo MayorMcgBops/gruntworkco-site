@@ -1697,3 +1697,10 @@ html {
 /* Round 19 integrity review */
 #gwcSafetyReview .panel{margin:18px 0}
 .gwc-safety-issue{padding:10px 12px;background:#fff1ed;border-left:4px solid #b42318;border-radius:6px;overflow-wrap:anywhere}
+
+/* Round 20 mobile alerts and route planning */
+.gwc-alert-unread{background:#e7f6eb;border-left:4px solid #2c8f48;font-weight:750}
+.gwc-mobile-alert-badge{display:inline-block;background:#c53232;color:white;border-radius:20px;padding:1px 6px;font-size:11px}
+.gwc-stop-services{background:#e8f5ec;padding:10px 12px;border-radius:10px;font-weight:700;color:#174d30!important}
+.gwc-stop-timing{font-weight:650;color:#254c37!important}
+@media(max-width:700px){.gwc-notification-header button{flex:1 1 100%;min-height:48px}.gwc-notification-item{padding:16px;min-height:48px}.gwc-route-stop{padding:16px}}

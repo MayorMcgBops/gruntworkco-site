@@ -55,7 +55,7 @@
 
             <!-- OVERVIEW SECTION -->
             <section id="overview" class="overview-section">
-<div class="gwc-notification-panel panel"><div class="gwc-notification-header"><h2>Notification Center <span id="gwcNotificationTotal" class="gwc-notification-badge">0</span></h2><button id="gwcRefreshNotifications" type="button" class="btn-secondary">Refresh Alerts</button></div><p id="gwcNotificationStatus" role="status">Alerts load after sign-in.</p><div id="gwcNotificationItems" aria-live="polite"></div></div>
+<div class="gwc-notification-panel panel"><div class="gwc-notification-header"><h2>Notification Center <span id="gwcNotificationTotal" class="gwc-notification-badge">0</span></h2><button id="gwcRefreshNotifications" type="button" class="btn-secondary">Refresh Alerts</button><button id="gwcMarkAlertsRead" type="button" class="btn-secondary">Mark All Read</button></div><p id="gwcNotificationStatus" role="status">Alerts load after sign-in.</p><div id="gwcNotificationItems" aria-live="polite"></div></div>
 
                 <header class="topbar">
                     <div>
@@ -1043,7 +1043,7 @@
 
             <a href="#overview" class="mobile-nav-link">
                 <span aria-hidden="true">🏠</span>
-                <span>Home</span>
+                <span>Home <span id="gwcMobileAlertBadge" class="gwc-mobile-alert-badge" hidden>0</span></span>
             </a>
 
             <a href="#jobs" class="mobile-nav-link">
