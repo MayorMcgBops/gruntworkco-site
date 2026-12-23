@@ -37,7 +37,7 @@
                 <a href="#jobs"><span class="gwc-notification-badge" data-gwc-badge="jobs" hidden>0</span> Jobs</a>
                 <a href="#quotes">Quotes</a>
                 <a href="#snowApplications"><span class="gwc-notification-badge" data-gwc-badge="snowApplications" hidden>0</span> Snow Applications</a>
-                <a href="#snowRoutes">Snow Routes</a>
+                <p class="gwc-more-label">Field work</p><a href="#snowRoutes">Snow Routes</a>
             </nav>
 
             <div class="sidebar-bottom">
@@ -1069,11 +1069,13 @@
 
         </nav>
 
-        <div id="mobileMoreMenu" class="mobile-more-menu" hidden>
+        <div id="mobileMoreMenu" class="mobile-more-menu" role="region" aria-label="More dashboard sections" hidden>
+<div class="gwc-more-heading"><strong>Explore GruntWorkCo</strong><button type="button" id="gwcCloseMore" aria-label="Close more menu">Close</button></div>
+<p class="gwc-more-label">Business</p>
             <a href="#businessStats">Business Stats</a>
-            <a href="#leads">Leads</a>
+            <a href="#leads">Leads <span class="gwc-notification-badge" data-gwc-badge="leads" hidden>0</span></a>
             <a href="#quotes">Quotes</a>
-            <a href="#snowApplications">Snow Applications</a>
+            <a href="#snowApplications">Snow Applications <span class="gwc-notification-badge" data-gwc-badge="snowApplications" hidden>0</span></a>
             <a href="#snowRoutes">Snow Routes</a>
             <button type="button" onclick="logout()">Log Out</button>
         </div>

@@ -2479,10 +2479,16 @@ document.getElementById("textJobCustomer")
         moreMenu.hidden = true;
         moreButton.setAttribute("aria-expanded", "false");
     }
+    document.getElementById("gwcCloseMore")?.addEventListener("click", () => {closeMore();moreButton.focus();});
 
     function updateMobileNavigation() {
 
         const hash = window.location.hash || "#overview";
+        moreMenu.querySelectorAll("a[href]").forEach(link => {
+            const active=link.getAttribute("href")===hash;
+            link.classList.toggle("active",active);
+            if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");
+        });
 
         const moreSections = [
             "#businessStats",
@@ -2520,6 +2526,7 @@ document.getElementById("textJobCustomer")
             "aria-expanded",
             String(opening)
         );
+        if(opening) moreMenu.querySelector("a")?.focus();
     });
 
     document.querySelectorAll(

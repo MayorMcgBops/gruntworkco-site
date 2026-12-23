@@ -1704,3 +1704,17 @@ html {
 .gwc-stop-services{background:#e8f5ec;padding:10px 12px;border-radius:10px;font-weight:700;color:#174d30!important}
 .gwc-stop-timing{font-weight:650;color:#254c37!important}
 @media(max-width:700px){.gwc-notification-header button{flex:1 1 100%;min-height:48px}.gwc-notification-item{padding:16px;min-height:48px}.gwc-route-stop{padding:16px}}
+
+/* Round 21: mobile navigation polish */
+@media(max-width:700px){
+.mobile-nav{gap:6px;padding:9px 8px calc(9px + env(safe-area-inset-bottom));box-shadow:0 -4px 18px #0002}
+.mobile-nav-link{min-height:60px;gap:3px;touch-action:manipulation}
+.mobile-nav-link:focus-visible,.mobile-more-menu a:focus-visible,.mobile-more-menu button:focus-visible{outline:3px solid #ffcb55;outline-offset:2px}
+.mobile-nav-link.active{box-shadow:inset 0 0 0 2px #c8f1d2}
+.mobile-more-menu{max-height:min(65dvh,550px);overflow-y:auto;overscroll-behavior:contain;bottom:calc(83px + env(safe-area-inset-bottom));padding:18px;border:1px solid #456e52}
+.mobile-more-menu a,.mobile-more-menu button{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mobile-more-menu a.active{background:#2c8f48;color:white}
+.gwc-more-heading{display:flex;justify-content:space-between;align-items:center;color:white;gap:12px}
+.gwc-more-heading button{width:auto!important;min-height:44px!important;padding:8px 14px!important;background:#28583b!important;border:1px solid #679c77!important}
+.gwc-more-label{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:#b4d7c0;margin:14px 10px 4px}
+}
