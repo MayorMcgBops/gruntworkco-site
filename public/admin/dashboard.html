@@ -75,7 +75,9 @@
 
             </section>
 
-            <section id="businessStats" class="section">
+            <section id="gwcSafetyReview" class="section"><div class="panel"><h2>CRM Safety Review</h2><p>Read-only checks. No payments or jobs are changed.</p><button id="gwcRunSafetyReview" type="button" class="btn-secondary">Run Safety Checks</button><p id="gwcSafetyReviewStatus" role="status">Run checks when connected.</p><div id="gwcSafetyReviewResults" aria-live="polite"></div></div></section>
+<section id="gwcAnalytics" class="section"><div class="panel gwc-analytics"><div class="gwc-analytics-header"><div><h2>Business Analytics</h2><p>Based on CRM records, not a bank statement. Refresh to update.</p></div><button id="gwcAnalyticsRefresh" type="button" class="btn-secondary">Refresh Analytics</button></div><p id="gwcAnalyticsStatus" role="status">Load analytics after sign-in.</p><div class="gwc-analytics-grid"><article><span>Payments recorded</span><strong id="gwcAnalyticsReceived">--</strong></article><article><span>Outstanding job balances</span><strong id="gwcAnalyticsOutstanding">--</strong></article><article><span>Completed jobs</span><strong id="gwcAnalyticsCompleted">--</strong></article><article><span>Repeat customers (2+ jobs)</span><strong id="gwcAnalyticsRepeat">--</strong></article><article><span>Quote acceptance</span><strong id="gwcAnalyticsQuotes">--</strong></article><article><span>Active snow-route customers</span><strong id="gwcAnalyticsSnow">--</strong></article></div><h3>Recorded payments by service</h3><div id="gwcAnalyticsServices"></div><h3>Recorded payments by job date month</h3><div id="gwcAnalyticsMonths"></div><p class="status-text">Payments are assigned to a job's scheduled month, not the actual payment date. Square invoices are not automatically reconciled.</p></div></section>
+<section id="businessStats" class="section">
                 <div class="section-heading">
                     <h2>Business Stats</h2>
                     <button type="button" id="refreshBtn" class="btn-secondary">

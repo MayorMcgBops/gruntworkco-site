@@ -3955,3 +3955,83 @@ document.getElementById("gwcMobileRefresh")?.addEventListener("click",()=>{
     if(!navigator.onLine) return alert("You appear offline. Reconnect before refreshing.");
     window.location.reload();
 });
+
+// Round 18: read-only analytics. Never mutate payment or customer records.
+let gwcAnalyticsBusy=false;
+async function gwcRefreshAnalytics(){
+ const status=document.getElementById("gwcAnalyticsStatus");
+ if(!status||!currentUser||gwcAnalyticsBusy)return;
+ gwcAnalyticsBusy=true;status.textContent="Loading analytics...";
+ const money=c=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(c/100);
+ const put=(id,text)=>{const e=document.getElementById(id);if(e)e.textContent=text;};
+ try{
+  const [jobSnap,quoteSnap,routeSnap]=await Promise.all([fs.collection("jobs").get(),fs.collection("quotes").get(),fs.collection("snow_routes").get()]);
+  const records=jobSnap.docs.filter(isRealRecord).map(d=>d.data());
+  let received=0,outstanding=0,completed=0;const byCustomer=new Map(),byService=new Map(),byMonth=new Map();
+  for(const j of records){
+   const price=Math.round(Number(j.price||0)*100);
+   const paid=Number.isSafeInteger(j.paymentReceivedCents)?j.paymentReceivedCents:Math.round(Number(j.paymentReceived||0)*100);
+   if(!Number.isSafeInteger(price)||!Number.isSafeInteger(paid)||price<0||paid<0)continue;
+   received+=paid;outstanding+=Math.max(0,price-paid);
+   if(j.status==="completed")completed++;
+   if(j.customerId)byCustomer.set(j.customerId,(byCustomer.get(j.customerId)||0)+1);
+   const service=j.service||"Other";byService.set(service,(byService.get(service)||0)+paid);
+   const month=/^\d{4}-\d{2}/.exec(String(j.scheduledDate||""))?.[0]||"Unscheduled";
+   byMonth.set(month,(byMonth.get(month)||0)+paid);
+  }
+  const quotes=quoteSnap.docs.filter(isRealRecord).map(d=>d.data());
+  const decided=quotes.filter(q=>["accepted","declined"].includes(q.status));
+  const accepted=decided.filter(q=>q.status==="accepted").length;
+  put("gwcAnalyticsReceived",money(received));put("gwcAnalyticsOutstanding",money(outstanding));
+  put("gwcAnalyticsCompleted",String(completed));put("gwcAnalyticsRepeat",String([...byCustomer.values()].filter(n=>n>=2).length));
+  put("gwcAnalyticsQuotes",decided.length?`${Math.round(100*accepted/decided.length)}% (${accepted}/${decided.length} decided)` : "No decided quotes");
+  put("gwcAnalyticsSnow",String(routeSnap.docs.filter(isRealRecord).filter(d=>d.data().active===true).length));
+  function rows(id,items){const el=document.getElementById(id);el.replaceChildren();
+   for(const [label,cents] of items){const row=document.createElement("p");row.className="gwc-analytics-row";row.textContent=`${label}: ${money(cents)}`;el.append(row);}
+   if(!items.length)el.textContent="No records yet.";
+  }
+  rows("gwcAnalyticsServices",[...byService.entries()].sort((a,b)=>b[1]-a[1]));
+  rows("gwcAnalyticsMonths",[...byMonth.entries()].sort((a,b)=>a[0].localeCompare(b[0])));
+  status.textContent="Updated from current CRM records. Totals may include manual adjustments; review payment ledgers for discrepancies.";
+ }catch(e){status.textContent="Analytics unavailable: "+e.message;}
+ finally{gwcAnalyticsBusy=false;}
+}
+document.getElementById("gwcAnalyticsRefresh")?.addEventListener("click",gwcRefreshAnalytics);
+auth.onAuthStateChanged(user=>{if(user)setTimeout(gwcRefreshAnalytics,1600);});
+
+// Round 19: read-only integrity checks, not a security certification.
+async function gwcRunSafetyReview(){
+ const status=document.getElementById("gwcSafetyReviewStatus");
+ const box=document.getElementById("gwcSafetyReviewResults");
+ if(!status||!box||!currentUser)return;
+ const button=document.getElementById("gwcRunSafetyReview");button.disabled=true;
+ box.replaceChildren();status.textContent="Checking job ledgers and event links...";
+ const issues=[];let checked=0;
+ try{
+  const snap=await fs.collection("jobs").get();
+  const jobsList=snap.docs.filter(isRealRecord);
+  const snowKeys=new Map();
+  for(const doc of jobsList){
+   const job=doc.data();checked++;
+   const price=Math.round(Number(job.price||0)*100);
+   const received=Math.round(Number(job.paymentReceived||0)*100);
+   if(!Number.isSafeInteger(price)||!Number.isSafeInteger(received)||price<0||received<0||received>price){issues.push(`Job ${doc.id}: invalid balance or price`);continue;}
+   const paymentSnap=await doc.ref.collection("payments").get();
+   const corrections=await doc.ref.collection("paymentCorrections").get();
+   const paid=paymentSnap.docs.reduce((n,d)=>n+Number(d.data().amountCents||0),0);
+   const adjusted=corrections.docs.reduce((n,d)=>n+(d.data().status==="approved"?Number(d.data().amountCents||0):0),0);
+   if(paid+adjusted!==received)issues.push(`Job ${doc.id}: payment ledger mismatch`);
+   if(job.snowRouteId && job.snowEventDate){
+    const key=`${job.snowRouteId}:${job.snowEventDate}`;
+    if(snowKeys.has(key))issues.push(`Possible duplicate snow visit: ${key}`);
+    else snowKeys.set(key,doc.id);
+   }
+  }
+  const report=document.createElement("p");report.textContent=`Checked ${checked} jobs. ${issues.length} issue(s) flagged.`;box.append(report);
+  for(const issue of issues){const line=document.createElement("p");line.className="gwc-safety-issue";line.textContent=issue;box.append(line);}
+  if(!issues.length){const ok=document.createElement("p");ok.textContent="No issues detected by these checks. Firestore rules, backups, and backend security still require separate testing.";box.append(ok);}
+  status.textContent="Read-only review complete.";
+ }catch(e){status.textContent="Review incomplete: "+e.message;}
+ finally{button.disabled=false;}
+}
+document.getElementById("gwcRunSafetyReview")?.addEventListener("click",gwcRunSafetyReview);
